@@ -1,0 +1,34 @@
+# Runs on `ssh dev` in ~/monifactory-dev, where push.sh copies this file. The server's files live in ./data.
+# Settings that differ per host go in ~/monifactory-dev/.env (not in the repo):
+#   MC_BIND  the address to publish 25565 on (default: dev's Tailscale IP, so only the tailnet can reach it)
+#   MEMORY   JVM heap (default 5G; dev has 8 GB in all)
+#   OPS      comma-separated Minecraft names to make operators
+name: monifactory-dev
+
+services:
+  mc:
+    build: .
+    image: monifactory-dev:local
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+    ports:
+      - "${MC_BIND:-100.108.4.14}:25565:25565"
+    environment:
+      MEMORY: "${MEMORY:-5G}"
+      USE_AIKAR_FLAGS: "true"
+      OPS: "${OPS:-}"
+      # server.properties, rewritten from these on every start.
+      MOTD: "Monifactory fork dev server"
+      LEVEL_TYPE: "lostcities:lostcity"
+      ALLOW_FLIGHT: "TRUE"
+      VIEW_DISTANCE: "8"
+      SIMULATION_DISTANCE: "6"
+      # Modded worldgen and /reload can stall a tick for long; don't let the watchdog kill a dev server.
+      MAX_TICK_TIME: "-1"
+      SPAWN_PROTECTION: "0"
+      STOP_DURATION: "80"
+    stop_grace_period: 90s
+    mem_limit: 6900m
+    volumes:
+      - ./data:/data
