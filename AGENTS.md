@@ -10,4 +10,10 @@ The owner's fork (mdsilcox/Monifactory) of Omicron-Industries/Monifactory: Minec
 - `.gitignore` ignores `config/*` with an allowlist: tracked config files are fine, but a new one needs `git add -f`.
 - Lint before committing: `cd kubejs && npm install && npx eslint` (`--fix` repairs style). Files are LF; indent is 4 spaces (2 for json, yml and md; tabs for snbt).
 - The `build/` tool (packaged client and server, gametest boot) needs Node 26 and a CurseForge API key. Neither is set up here; this machine has Node 24.
-- The CurseForge instance at `C:\Users\mikha\curseforge\minecraft\Instances\Monifactory` is an untouched 0.8.0 install, not this repo. Don't copy changes into it.
+- Each game launch rewrites tracked configs with CRLF line endings, so `git status` lists them while `git diff` shows nothing. `git add -u config` clears them.
+- Never delete a directory junction recursively (`Remove-Item -Recurse`, `rm -rf`): that deletes the repo folder behind it. Remove a junction with `(Get-Item <path>).Delete()` or `cmd /c rmdir <path>`.
+
+## Playing it
+- The owner plays in PolyMC, instance `monifactory-fork` (`%APPDATA%\PolyMC\instances\monifactory-fork\minecraft`). Its `config`, `defaultconfigs`, `config-overrides` and `kubejs` are junctions into this repo, so edits are live after the right reload. Logs: `logs\latest.log` and `logs\kubejs\` in that folder.
+- Mods are not linked. When `manifest.json` changes, run `fork\make-import-zip.ps1`, import `dist\monifactory-fork.zip` in PolyMC (Add Instance > Import from zip) as a new instance, then `fork\link-instance.ps1 -Instance <instance>\minecraft [-Mode normal|hard|expert]`. It keeps any real folders it replaces as `*.pre-link-*`.
+- The owner's own settings (`options.txt`, `servers.dat`, JourneyMap config) live in the instance, not the repo; a few client configs (`emi.css`, `ae2/client.json`, `ae2ct-client.toml`) are gitignored files in `config/`. The PolyMC instances `Monifactory` (0.13.3) and `Monifactory(1)` hold the owner's real worlds: never touch them. The CurseForge install is unused.
