@@ -13,6 +13,10 @@ The owner's fork (mdsilcox/Monifactory) of Omicron-Industries/Monifactory: Minec
 - Each game launch rewrites tracked configs with CRLF line endings, so `git status` lists them while `git diff` shows nothing. `git add -u config` clears them.
 - Never delete a directory junction recursively (`Remove-Item -Recurse`, `rm -rf`): that deletes the repo folder behind it. Remove a junction with `(Get-Item <path>).Delete()` or `cmd /c rmdir <path>`.
 
+## Updating from upstream
+- Upstream `main` is the nightly; releases are tags. To update: `git fetch upstream --tags` (remote `upstream` = https://github.com/Omicron-Industries/Monifactory.git; add it if missing), then `git merge upstream/main` (merge, never rebase: `main` is pushed). On a conflict in `AGENTS.md`, keep ours.
+- Then test what changed: if `manifest.json` changed, re-import the mods (below); a restart covers `startup_scripts` or config changes, `/reload` covers the rest. Boot once and check the logs for errors before the owner plays.
+
 ## Playing it
 - The owner plays in PolyMC, instance `monifactory-fork` (`%APPDATA%\PolyMC\instances\monifactory-fork\minecraft`). Its `config`, `defaultconfigs`, `config-overrides` and `kubejs` are junctions into this repo, so edits are live after the right reload. Logs: `logs\latest.log` and `logs\kubejs\` in that folder.
 - Mods are not linked. When `manifest.json` changes, run `fork\make-import-zip.ps1`, import `dist\monifactory-fork.zip` in PolyMC (Add Instance > Import from zip) as a new instance, then `fork\link-instance.ps1 -Instance <instance>\minecraft [-Mode normal|hard|expert]`. It keeps any real folders it replaces as `*.pre-link-*`.
