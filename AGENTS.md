@@ -16,6 +16,7 @@ The owner's fork (mdsilcox/Monifactory) of Omicron-Industries/Monifactory: Minec
 ## Updating from upstream
 - Upstream `main` is the nightly; releases are tags. To update: `git fetch upstream --tags` (remote `upstream` = https://github.com/Omicron-Industries/Monifactory.git; add it if missing), then `git merge upstream/main` (merge, never rebase: `main` is pushed). On a conflict in `AGENTS.md`, keep ours.
 - Then test what changed: if `manifest.json` changed, re-import the mods (below); a restart covers `startup_scripts` or config changes, `/reload` covers the rest. Boot once and check the logs for errors before the owner plays.
+- Upstream's GitHub workflows are disabled on the fork (they fail without upstream's secrets). A merge that adds a new one leaves it enabled: `gh workflow list -R mdsilcox/Monifactory --all`, then `gh workflow disable <id>`.
 
 ## Playing it
 - The owner plays in PolyMC, instance `monifactory-fork` (`%APPDATA%\PolyMC\instances\monifactory-fork\minecraft`). Its `config`, `defaultconfigs`, `config-overrides` and `kubejs` are junctions into this repo, so edits are live after the right reload. Logs: `logs\latest.log` and `logs\kubejs\` in that folder.
