@@ -1,0 +1,104 @@
+Tier | hull | energy hatch | circuit (any of tier) | assembler | electric motor | robot arm | field gen
+lv   | ulv  | lv   | ulv  | ulv  | ulv  | ulv  | mv  
+mv   | mv   | mv   | lv   | mv   | mv   | mv   | hv  
+hv   | hv   | hv   | hv   | hv   | hv   | hv   | ev  
+ev   | hv   | ev   | hv   | hv   | hv   | hv   | ev  
+iv   | ev   | iv   | hv   | ev   | ev   | ev   | iv  
+luv  | iv   | luv  | ev   | iv   | iv   | iv   | luv 
+zpm  | luv  | zpm  | iv   | luv  | luv  | luv  | zpm 
+uv   | zpm  | uv   | luv  | zpm  | zpm  | zpm  | uv  
+uhv  | uv   | uhv  | uv   | uv   | uv   | uv   | uv  
+uev  | uhv  | uev  | uev  | uev  | uev  | uev  | uev 
+uiv  | --   | --   | --   | --   | --   | --   | --  
+uxv  | --   | --   | --   | --   | --   | --   | --  
+opv  | --   | --   | --   | --   | --   | --   | --  
+max  | uev  | uiv  | uev  | --   | --   | --   | --  
+
+Key machines and gates (tier of power needed to obtain):
+  ulv   gtceu:electric_blast_furnace
+  lv    gtceu:cupronickel_coil_block
+  hv    gtceu:kanthal_coil_block
+  ev    gtceu:nichrome_coil_block
+  ev    gtceu:rtm_alloy_coil_block
+  iv    gtceu:hssg_coil_block
+  luv   gtceu:naquadah_coil_block
+  zpm   gtceu:trinium_coil_block
+  uv    gtceu:tritanium_coil_block
+  uhv   kubejs:omnic_matrix_coil_block
+  hv    gtceu:cleanroom
+  zpm   gtceu:sterilizing_filter_casing
+  hv    gtceu:vacuum_freezer
+  hv    gtceu:large_chemical_reactor
+  hv    gtceu:distillation_tower
+  hv    gtceu:cracker
+  lv    telepastries:nether_cake
+  mv    telepastries:end_cake
+  hv    ad_astra:tier_1_rocket
+  iv    ad_astra:tier_2_rocket
+  iv    ad_astra:tier_3_rocket
+  zpm   ad_astra:tier_4_rocket
+  hv    monilabs:basic_microverse_projector
+  ev    monilabs:advanced_microverse_projector
+  luv   monilabs:elite_microverse_projector
+  uv    monilabs:hyperbolic_microverse_projector
+  iv    gtceu:assembly_line
+  zpm   gtceu:research_station
+  luv   gtceu:luv_fusion_reactor
+  zpm   gtceu:zpm_fusion_reactor
+  uv    gtceu:uv_fusion_reactor
+  uev   gtceu:helical_fusion_reactor
+  zpm   monilabs:sculk_vat
+  zpm   gtceu:discharger
+  zpm   gtceu:omnic_synthesizer
+  zpm   gtceu:quintessence_infuser
+  uhv   monilabs:prismatic_crucible
+  uv    gtceu:naquadah_refinery
+  uv    gtceu:antimatter_manipulator
+  uiv   gtceu:dimensional_superassembler
+  max   gtceu:creative_chest
+  mv    kubejs:microminer_t1
+  hv    kubejs:microminer_t2
+  ev    kubejs:microminer_t3
+  iv    kubejs:microminer_t4
+  iv    kubejs:microminer_t5
+  luv   kubejs:microminer_t6
+  zpm   kubejs:microminer_t7
+  zpm   kubejs:microminer_t8
+  zpm   kubejs:microminer_t9
+  uv    kubejs:microminer_t10
+  uv    kubejs:microminer_t11
+  uev   kubejs:microminer_t12
+
+Newly obtainable items per tier (all / excluding material forms, tools, decor):
+  ulv   13432   2218
+  lv     2029    835
+  mv     1528    623
+  hv     1465    473
+  ev     1275    283
+  iv     1027    213
+  luv     508    160
+  zpm     699    188
+  uv      340    149
+  uhv     156     80
+  uev     174    117
+  uiv       3      3
+  uxv       0      0
+  opv       0      0
+  max      26     26
+
+GT machine recipes that become runnable per tier:
+  ulv    4903
+  lv     9082
+  mv     3617
+  hv     3166
+  ev     2863
+  iv     2646
+  luv    1391
+  zpm    2044
+  uv      954
+  uhv     450
+  uev     351
+  uiv       3
+  uxv       0
+  opv       0
+  max      26

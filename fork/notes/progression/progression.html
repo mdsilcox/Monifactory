@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monifactory progression map</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1f; --muted: #5f6368; --line: #e3e1dc;
+    --power: #b5531a; --res: #2c6e49; --mat: #3b5bab; --mile: #7a3e9d;
+    --hard: #b3261e; --crunch: #8a6d00; --bar: #c9c4b8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181a; --card: #212226; --ink: #ececec; --muted: #a2a5ab; --line: #34363b;
+      --power: #f0965c; --res: #6fc493; --mat: #8fa8ec; --mile: #c99ae6;
+      --hard: #ff8a80; --crunch: #e6c55a; --bar: #4a4c52;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; max-width: 80ch; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 18px; font-size: 13px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .badge { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+  .badge.hard { color: var(--hard); }
+  .badge.crunch { color: var(--crunch); }
+  .badge.light { color: var(--muted); }
+
+  .head, .tier { display: grid; grid-template-columns: 190px repeat(4, minmax(0, 1fr)); gap: 0; }
+  .head { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 6px 0; font-size: 12px; font-weight: 700;
+          text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 2px solid var(--line); }
+  .head div { padding: 0 10px; }
+  .head .p { color: var(--power); } .head .r { color: var(--res); } .head .m { color: var(--mat); } .head .k { color: var(--mile); }
+  .tier { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--tc); border-radius: 8px; margin-top: 8px; }
+  .tier > div { padding: 10px; min-width: 0; }
+  .tier > div + div { border-left: 1px solid var(--line); }
+  .name { font-size: 20px; font-weight: 800; }
+  .volt { color: var(--muted); font-size: 12px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .meter { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .meter .bar { height: 6px; background: var(--bar); border-radius: 3px; margin-top: 2px; }
+  .parts { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .lane-label { display: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  ul { margin: 0; padding-left: 16px; }
+  li { margin: 1px 0; }
+  .p li::marker { color: var(--power); } .r li::marker { color: var(--res); }
+  .m li::marker { color: var(--mat); } .k li::marker { color: var(--mile); }
+  .none { color: var(--muted); font-style: italic; }
+  .tier.empty { opacity: .75; }
+  .notes { margin-top: 28px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .note { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .note h2 { font-size: 15px; margin: 0 0 6px; }
+  .note p, .note ul { margin: 0; color: var(--ink); }
+
+  @media (max-width: 820px) {
+    .head { display: none; }
+    .tier { grid-template-columns: 1fr; }
+    .tier > div + div { border-left: 0; border-top: 1px solid var(--line); }
+    .lane-label { display: block; }
+    .p .lane-label { color: var(--power); } .r .lane-label { color: var(--res); }
+    .m .lane-label { color: var(--mat); } .k .lane-label { color: var(--mile); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Monifactory progression map</h1>
+  <p class="sub">Each row is a voltage tier. Everything in a row is first obtainable with that tier's power, according to a reachability model of the live recipe set (Normal mode, no quest rewards needed). Source and method: <code>fork/notes/progression/README.md</code>.</p>
+  <div class="legend">
+    <span><i class="dot" style="background:var(--power)"></i>Power</span>
+    <span><i class="dot" style="background:var(--res)"></i>Resources and dimensions</span>
+    <span><i class="dot" style="background:var(--mat)"></i>Key materials</span>
+    <span><i class="dot" style="background:var(--mile)"></i>Machines and milestones</span>
+    <span><span class="badge hard">Hard step</span> parts need this tier's own power</span>
+    <span><span class="badge crunch">Crunch</span> a lot of new content at once</span>
+  </div>
+
+  <div class="head"><div>Tier</div><div class="p">Power</div><div class="r">Resources and dimensions</div><div class="m">Key materials</div><div class="k">Machines and milestones</div></div>
+  <div id="tiers"></div>
+
+  <div class="notes">
+    <div class="note"><h2>The rhythm</h2><p>From EV to UHV, a tier's hull and parts are made with the tier below it, and circuits run about two tiers ahead. MV, HV and UEV break that pattern: their parts need their own power, so they feel like walls.</p></div>
+    <div class="note"><h2>Where the content is</h2><p>HV and ZPM are the crunches: many new machines, chemistry chains and a new dimension or fusion at once. LuV is light. New content keeps shrinking after ZPM, and UIV to OpV are empty: you go from UEV straight to MAX.</p></div>
+    <div class="note"><h2>Beatable without quests</h2><p>Everything up to the creative chest is reachable from world resources. The only quest-only item is a cosmetic trophy. Without Moni coins the path still works; only a few early items (raw platinum) move later.</p></div>
+  </div>
+</main>
+<script>
+const TIERS = [
+  { n: "ULV", v: "8 EU/t", c: "#8a8a8a", items: 2218, recipes: 4903, parts: "Steam and hand crafting; LV parts are made here",
+    p: ["Steam boilers (bronze large boiler)", "LV steam turbine, combustion and gas generators"],
+    r: ["Overworld ores: tin, galena, pentlandite, pyrochlore, malachite, azurite, almandine"],
+    m: ["Steel", "Platinum (coin trade)"],
+    k: ["Electric blast furnace", "LV hull, motor, robot arm, assembler"] },
+  { n: "LV", v: "32 EU/t", c: "#b8b8b8", items: 835, recipes: 9082, parts: "MV circuit first made here",
+    p: ["Steel large boiler"],
+    r: ["Nether (nether cake): bastnasite, molybdenite, neodymium, powellite, saltpeter"],
+    m: ["Polyethylene"],
+    k: ["Cupronickel coils"] },
+  { n: "MV", v: "128 EU/t", c: "#e88a2e", items: 623, recipes: 3617, badges: ["hard"], parts: "MV hull and parts need MV power",
+    p: ["Solar panel"],
+    r: ["The End (end cake): cobalt, lithium, purpurite"],
+    m: ["Aluminium", "Black steel, vanadium steel", "Silicon wafer"],
+    k: ["Microminer T1"] },
+  { n: "HV", v: "512 EU/t", c: "#e3c62b", items: 473, recipes: 3166, badges: ["hard", "crunch"], parts: "HV parts need HV power; EV hull and IV circuit also made here",
+    p: ["Large gas and steam turbines", "Large combustion engine", "Titanium large boiler", "Large lapotronic generator"],
+    r: ["Moon (tier 1 rocket): anorthite, fluorite"],
+    m: ["Stainless steel", "Titanium", "PTFE, silicon", "Red and blue steel"],
+    k: ["Kanthal coils", "Cleanroom", "Vacuum freezer, large chemical reactor", "Distillation tower, cracker", "Basic microverse projector", "Microminer T2"] },
+  { n: "EV", v: "2,048 EU/t", c: "#9b4fd1", items: 283, recipes: 2863, parts: "IV hull and parts made here; LuV circuit too",
+    p: ["Extreme combustion engine", "Tungstensteel large boiler", "Power substation"],
+    r: ["Microverse missions add ores from other worlds (wolframite via T2 missions)"],
+    m: ["Tungsten, tungstensteel", "HSS-G", "Lumium"],
+    k: ["Nichrome and RTM alloy coils", "Advanced microverse projector", "Microminer T3"] },
+  { n: "IV", v: "8,192 EU/t", c: "#3f6fd8", items: 213, recipes: 2646, parts: "LuV hull and parts made here",
+    p: ["Plasma large turbine", "Extreme lapotronic generator"],
+    r: ["Mars (tier 2 rocket): wolframite, gallite, bismite, borax, carnotite, zincite", "Venus and Mercury (tier 3 rocket): titanite, xenotime, plutonium, columbite, sperrylite"],
+    m: ["Iridium", "Naquadah", "HSS-S, HSS-E", "Signalum, rhodium-plated palladium", "Polybenzimidazole"],
+    k: ["HSS-G coils", "Assembly line", "Microminers T4 and T5"] },
+  { n: "LuV", v: "32,768 EU/t", c: "#e05fa8", items: 160, recipes: 1391, badges: ["light"], parts: "ZPM hull and parts made here",
+    p: ["LuV fusion reactor"],
+    r: [],
+    m: ["Osmium", "Trinium, europium, duranium", "Enriched naquadah, naquadah alloy", "Enderium, cryolobus"],
+    k: ["Naquadah coils", "Elite microverse projector", "Microminer T6"] },
+  { n: "ZPM", v: "131,072 EU/t", c: "#3bbfc4", items: 188, recipes: 2044, badges: ["crunch"], parts: "UV hull and parts made here",
+    p: ["ZPM fusion reactor", "Naquadah reactor", "Bathyal, abyssal and hadal energy cores"],
+    r: ["Glacio (tier 4 rocket): naquadah, osmiridium, iridosmine"],
+    m: ["Naquadria", "Tritanium", "Neutronium", "Darmstadtium, americium, omnium"],
+    k: ["Trinium coils", "Research station", "Sterilizing cleanroom", "Sculk vat, discharger", "Omnic synthesizer, quintessence infuser", "Microminers T7 to T9"] },
+  { n: "UV", v: "524,288 EU/t", c: "#3faa4a", items: 149, recipes: 954, parts: "UHV hull and parts made here",
+    p: ["UV fusion reactor", "Large naquadah reactor", "Antimatter manipulator"],
+    r: [],
+    m: ["Activated netherite"],
+    k: ["Tritanium coils", "Hyperbolic microverse projector", "Naquadah refinery", "Microminers T10 and T11"] },
+  { n: "UHV", v: "2.1M EU/t", c: "#d8413a", items: 80, recipes: 450, parts: "UEV circuit needs UEV power",
+    p: ["Antimatter collider"],
+    r: [],
+    m: ["Infinity"],
+    k: ["Omnic matrix coils", "Prismatic crucible"] },
+  { n: "UEV", v: "8.4M EU/t", c: "#8fd14f", items: 117, recipes: 351, badges: ["hard"], parts: "UEV parts need UEV power; MAX hull made here",
+    p: ["Helical fusion reactor"],
+    r: [],
+    m: ["Monium"],
+    k: ["Microminer T12", "MAX hull and circuit"] },
+  { n: "UIV to OpV", v: "33.5M to 537M EU/t", c: "#9aa0a6", items: 3, recipes: 3, empty: true, parts: "No tiered machines or hatches",
+    p: [], r: [], m: [],
+    k: ["Dimensional superassembler (UIV)"] },
+  { n: "MAX", v: "2.1B EU/t", c: "#b3261e", items: 26, recipes: 26, parts: "Reached through MAX hatches",
+    p: [], r: [], m: [],
+    k: ["Creative chest", "MAX field generator, substation hatches"] }
+];
+const MAXI = Math.max(...TIERS.slice(1).map(t => t.items));
+const BADGE = { hard: ["hard", "Hard step"], crunch: ["crunch", "Crunch"], light: ["light", "Light tier"] };
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+function lane(cls, label, list) {
+  const body = list.length ? "<ul>" + list.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>" : '<span class="none">Nothing new</span>';
+  return '<div class="' + cls + '"><div class="lane-label">' + label + "</div>" + body + "</div>";
+}
+document.getElementById("tiers").innerHTML = TIERS.map((t, i) => {
+  const w = i === 0 ? 100 : Math.max(2, Math.round(100 * t.items / MAXI));
+  const badges = (t.badges || []).map(b => '<span class="badge ' + BADGE[b][0] + '">' + BADGE[b][1] + "</span>").join("");
+  return '<section class="tier' + (t.empty ? " empty" : "") + '" style="--tc:' + t.c + '">' +
+    '<div><div class="name">' + t.n + '</div><div class="volt">' + t.v + "</div>" +
+    (badges ? '<div class="badges">' + badges + "</div>" : "") +
+    '<div class="meter">' + t.items + " new items, " + t.recipes.toLocaleString("en-US") + " new GT recipes" +
+    (i === 0 ? " (includes the whole starting world)" : "") + '<div class="bar" style="width:' + w + '%"></div></div>' +
+    '<div class="parts">' + esc(t.parts) + "</div></div>" +
+    lane("p", "Power", t.p) + lane("r", "Resources and dimensions", t.r) + lane("m", "Key materials", t.m) + lane("k", "Machines and milestones", t.k) +
+    "</section>";
+}).join("");
+</script>
+</body>
+</html>
