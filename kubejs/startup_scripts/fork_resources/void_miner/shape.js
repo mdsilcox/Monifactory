@@ -65,11 +65,14 @@ const VoidMinerShape = {
     aisles: mk => {
         const s = VoidMinerShape.SIZES[mk];
         const out = [];
-        for (let z = 2 * s.R; z >= 0; z--) {
-            const rows = [];
-            for (let y = 0; y < VoidMinerShape.height(mk); y++) {
-                let row = "";
-                for (let x = -s.R; x <= s.R; x++) row += VoidMinerShape.at(mk, x, y, z);
+        // Declared at function level: Rhino keeps a const or let in a nested block across calls (AGENTS.md), which
+        // made each aisle collect every earlier aisle's rows on the second call.
+        let x, y, z, rows, row;
+        for (z = 2 * s.R; z >= 0; z--) {
+            rows = [];
+            for (y = 0; y < VoidMinerShape.height(mk); y++) {
+                row = "";
+                for (x = -s.R; x <= s.R; x++) row += VoidMinerShape.at(mk, x, y, z);
                 rows.push(row);
             }
             out.push(rows);
@@ -80,8 +83,9 @@ const VoidMinerShape = {
     /** How many blocks of a symbol the shape has. */
     count: (mk, symbol) => {
         let n = 0;
+        let i;
         VoidMinerShape.aisles(mk).forEach(rows => rows.forEach(row => {
-            for (let i = 0; i < row.length; i++) if (row[i] == symbol) n++;
+            for (i = 0; i < row.length; i++) if (row[i] == symbol) n++;
         }));
         return n;
     },

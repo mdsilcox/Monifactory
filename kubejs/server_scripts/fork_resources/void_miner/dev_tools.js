@@ -71,7 +71,11 @@ if (global.forkResDev) (() => {
                 if (h != null && h.energyContainer) h.energyContainer.setEnergyStored(h.energyContainer.getEnergyCapacity());
             });
             const fill = (h, fluid) => {
-                if (h != null && h.tank) h.tank.setFluidInTank(0, new VoidMinerTest.FluidStack(Fluid.getType(fluid), h.tank.getTankCapacity(0)));
+                // From NBT: Rhino finds the (Fluid, int) constructor ambiguous.
+                if (h != null && h.tank) {
+                    h.tank.setFluidInTank(0, VoidMinerTest.FluidStack.loadFluidStackFromNBT(
+                        NBT.toTagCompound({ FluidName: fluid, Amount: h.tank.getTankCapacity(0) })));
+                }
             };
             fill(at(-2, 0), "gtceu:drilling_fluid");
             fill(at(-R, 2), "kubejs:molten_cryotheum");
