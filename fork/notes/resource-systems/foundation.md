@@ -194,9 +194,11 @@ Change these only through the coordinator.
 
 ### Deposits (`kubejs/server_scripts/fork_resources/_fork_resources.js`)
 
-- `ForkResServer.depositMinTier[veinId] = { minTier: <GTValues tier, e.g. 3 for HV>, controller: "gtceu:<machine id>", outputs: [optional item ids] }`
-  for every bedrock ore vein E1 defines. The harness reads it to model each deposit at its minimum tier (check 2),
-  and fails a deposit without it.
+- `ForkResServer.depositMinTier[veinId] = { minTier: "hv", controller: "gtceu:<machine id>", outputs: [optional item ids] }`
+  for every bedrock ore vein E1 defines. `minTier` is the lowercase GT voltage **name** (`"ulv"`, `"lv"`, `"mv"`,
+  `"hv"`, `"ev"`, `"iv"`, ...), not a number. The harness reads it to model each deposit at its minimum tier
+  (check 2), and fails a deposit without it or with any other form.
+- Deposits are gated by `doForkResources` like recipes: check 1b fails any deposit that exists with the flag off.
 - Deposit outputs are computed by the harness as GTM's miner would (raw ore by the config's
   `bedrockOreDropTagPrefix`); list `outputs` only if the void miner makes something else.
 
@@ -212,8 +214,17 @@ Change these only through the coordinator.
   running recipe, its colors, camera billboard vectors; `ctx.byLod(near, mid, far)` picks a detail level.
 - `RenderKit`: glow sprites, rings, beams, spheres, color mixing; `ForkRenderTypes.GLOW` (additive) and `TINT`.
 - `RecipeColors.of(recipe, fallback)`: colors of what the running recipe makes, from its output materials, or
-  from recipe data `forkres_colors` (an int array, `.addData("forkres_colors", ...)`) when set. This is how a void
-  miner shows the chunk's ore colors without the client knowing the deposit: put the colors on the recipe.
+  from recipe data `forkres_colors` when set: `.addData("forkres_colors", [0xFF00FF, 0x00FFFF])` (any list of
+  numbers: int array, long array or list tag). The running recipe, data tag included, is synced to the client
+  (`GTRecipeSerializer.toNetwork` writes `GTRecipe.data`), and the data colors are read on every frame, never
+  cached, so a recipe modifier can give each run its own colors. This is how a void miner shows the chunk's ore
+  colors without the client knowing the deposit: put the colors on the recipe the modifier returns. Output colors
+  are cached per recipe object (identity, not `GTRecipe.equals`, which compares only the id). The sample recipe
+  `kubejs:fork_resources/sample/data_colors` (gravel) proves the data path.
+- `ForkRender` defaults lanes may override (none of its methods are final): the effect draws only while the
+  machine is formed and working, fading out when it stops (override `isWorking(machine)` for an effect that must
+  also show while idle, such as E2's tether, and check the machine's `RecipeLogic` in `draw` to tell the states apart); the culling box is a cube of half size `reach()`
+  around `anchor()` (override `getRenderBoundingBox` for a tall or long effect).
 - Each lane registers its types in its own `<Lane>Renders.register()` (already called from `ForkResClient`) and
   exposes static factories taking plain numbers, used from KubeJS like the sample:
   `const Renders = Java.loadClass("dev.monifork.forkres.client.render.sample.SampleRenders");`
@@ -245,7 +256,7 @@ Multiblock pitfalls the sample hit, so lanes don't hit them again:
 .\fork\resource-checks\run.ps1                 # all three modes, about 12 minutes
 .\fork\resource-checks\run.ps1 --mode normal   # one mode, about 4 minutes
 .\fork\resource-checks\run.ps1 --checks-only   # rerun the checks on the last dumps
-.\fork\resource-checks\run.ps1 --selftest      # prove check 1 still catches changes, on the last Normal dumps
+.\fork\resource-checks\run.ps1 --selftest      # prove the checks still catch what they are for (about 6 minutes)
 ```
 
 Per mode it boots a throwaway dedicated server in local Docker twice, flag off and on: the dev server's image, its
@@ -254,18 +265,22 @@ world). Each boot dumps recipes, ore veins, bedrock ore deposits, fluid veins an
 (`zz_forkres_dump.js`). `checks.py` then runs:
 
 0. Dumps complete: at least 20000 recipes each (the pack has 68911 in Normal), none failed to dump, ore veins
-   present, no dump error. Without it an empty dump passes everything (it did, once, before the dump was fixed).
+   present, no dump error, and **no KubeJS ERROR or FATAL line** in the boot's startup and server logs (the
+   pack's baseline is 0 in every mode; a lane script that throws loses its recipes, and checks 1 to 4 would then
+   pass on nothing). Without check 0 an empty dump passes everything (it did, once, before the dump was fixed).
 1. Nothing changed: every recipe of the off dump is in the on dump, unchanged, ignoring list order and which of
    two equivalent tags an ingredient names. GTM's generated recycling recipes (`*_recycling`, about 11600) are
    compared on the recycled item only: their output amounts, and the arc furnace's oxygen, come from material info
    that GTM works out differently on each boot. Measured: two Normal boots with the flag off differed in 605 recipes
    compared raw, in 205 after normalizing order and tags (all recycling), and in 0 with the rule above.
-   `selftest_check1.py` proves the rule still fails a changed duration, a changed recycled item and a removed recipe.
    **So lanes must not call `.addMaterialInfo(...)` on recipes for existing items**: a change to an existing item's
    recycling would not be caught.
+   1b. No deposits with the flag off.
 2. Never earlier: `fork/notes/progression/tools/tiers.py` on both dumps, deposits modeled as recipes at their
    minimum tier; no item's first tier may drop.
-3. Never the only source: every output of a new recipe or deposit has a producer in the off dump.
+3. Never the only source: every output of a new recipe or deposit has a producer in the off dump, unless it is one
+   of the fork's own new items (`fork_ids.txt`) that no flag-off recipe names. Outputs are read from `item`/`id`
+   and `fluid` fields only, so GT's `gtceu:sized` ingredient type and fluid ids are not mistaken for items.
 4. No progression items: no new recipe or deposit outputs anything matching `forbidden.txt`.
 5. Bedrock fluids unchanged: fluid vein definitions and `infiniteBedrockOresFluids` equal off and on, and equal
    to `main`.
@@ -273,6 +288,13 @@ world). Each boot dumps recipes, ore veins, bedrock ore deposits, fluid veins an
 The report goes to `%TEMP%\forkres-harness\out\report.txt`; the exit code is the result. Server and KubeJS logs
 of every boot are kept beside the dumps (`out\<mode>\<flag>\logs`), and the run prints each boot's KubeJS error
 count.
+
+`selftest.py` (`--selftest`) runs `checks.py` on 17 doctored copies of the last Normal dumps and expects each to
+pass or fail one named check: a KubeJS error line (0 fails); a changed duration, a changed recycled item, a
+removed recipe (1 fails) and a recycling amount change (1 passes); a flag-off deposit (1b fails); a late item
+made from nothing at ULV, a deposit of it, a numeric `minTier` (2 fails) and a raw iron deposit at HV (2 and 3
+pass); copies of real GT recipes with sized items and fluid outputs and a fork's own item (3 passes) and an
+item nothing else makes (3 fails); a dragon egg output (4 fails). Run it after any change to `checks.py`.
 
 Harness pitfalls found while building it (fixed, noted for whoever edits it): the work folder must not be under
 `%LOCALAPPDATA%` (the Claude app's sandbox virtualizes it, so Docker sees empty folders); files copied into the

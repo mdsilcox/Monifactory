@@ -18,6 +18,21 @@ $protected = 'Monifactory', 'Monifactory(1)', 'monifactory-fork'
 if ($protected -contains $Name) { throw "'$Name' is one of the owner's instances. Pick another name." }
 $inst = Join-Path $instances $Name
 if (Test-Path $inst) { throw "$inst already exists. Delete it in PolyMC first, or pick another name." }
+# forkres_dev.json turns on test blocks in every instance linked to this checkout. In a checkout the owner plays
+# from, they could be placed in a real world and vanish from it once the file is gone. So only a git worktree that
+# no owner instance links to will do.
+if (-not (Test-Path (Join-Path $repo '.git') -PathType Leaf)) {
+    throw "$repo is not a git worktree (its .git is not a file). Make one with 'git worktree add' and run this there."
+}
+$repoKubejs = (Resolve-Path (Join-Path $repo 'kubejs')).Path.TrimEnd('\')
+foreach ($owner in $protected) {
+    $link = Join-Path $instances "$owner\minecraft\kubejs"
+    if (-not (Test-Path $link)) { continue }
+    $target = (Get-Item $link -Force).Target
+    if ($target -and (([string]$target).TrimEnd('\') -ieq $repoKubejs)) {
+        throw "The owner's instance '$owner' is linked to $repo. Run this in your own worktree instead."
+    }
+}
 $jar = Get-ChildItem (Join-Path $repo 'fork\mod\build\libs') -Filter 'forkres-*.jar' -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -notmatch 'sources' } | Select-Object -First 1
 if (-not $jar) { throw 'No companion mod jar: run fork\mod\build.ps1 first.' }

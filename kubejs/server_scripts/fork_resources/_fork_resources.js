@@ -10,6 +10,7 @@ const ForkResServer = {
     /**
      * The void miner's minimum tier for each bedrock ore deposit, by vein id:
      *   depositMinTier["kubejs:overworld/tungsten_deposit"] = { minTier: "ev", controller: "gtceu:void_miner_mk2" }
+     * minTier is the lowercase GT voltage name ("ulv", "lv", "mv", "hv", "ev", "iv", ...), not a number.
      * Optional "outputs" (item ids) overrides what the deposit gives; by default it is the raw ore of each vein
      * material. The check harness models every deposit at this tier and fails on a deposit with no entry.
      */

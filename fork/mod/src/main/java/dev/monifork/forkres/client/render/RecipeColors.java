@@ -9,24 +9,30 @@ import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.api.recipe.content.Content;
 import com.gregtechceu.gtceu.api.recipe.ingredient.FluidIngredient;
 
+import net.minecraft.nbt.CollectionTag;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraftforge.fluids.FluidStack;
 
+import com.google.common.collect.MapMaker;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Colors for an effect, taken from the recipe a machine is running. GregTech syncs the running recipe
- * ({@code RecipeLogic.lastRecipe}) to the client, so a render can show what the machine makes.
+ * ({@code RecipeLogic.lastRecipe}, data tag included) to the client, so a render can show what the machine makes.
  *
  * <p>Order of precedence:
  * <ol>
- * <li>An int array {@value #DATA_KEY} in the recipe's data tag (set it from KubeJS with
- * {@code .addData("forkres_colors", [0xRRGGBB, ...])}, or in a recipe modifier).</li>
+ * <li>A list of 0xRRGGBB colors under {@value #DATA_KEY} in the recipe's data tag: an int array, a long array or a
+ * list of numbers, so any way of writing it from KubeJS works ({@code .addData("forkres_colors", NBT.intArrayTag([...]))}
+ * in a recipe, or the same on the copy a recipe modifier returns). Read on every call, never cached, so a modifier
+ * may give each run its own colors.</li>
  * <li>The material colors of the recipe's item and fluid outputs, in output order, without repeats.</li>
  * <li>The fallback the caller passes.</li>
  * </ol>
@@ -35,21 +41,36 @@ public final class RecipeColors {
 
     public static final String DATA_KEY = "forkres_colors";
     private static final int MAX_COLORS = 8;
-    private static final Map<GTRecipe, int[]> CACHE = new WeakHashMap<>();
+    /**
+     * Output colors by recipe object. Weak keys compared by identity (MapMaker), not by {@code GTRecipe.equals},
+     * which compares only the id: a recipe modifier's copy with other outputs must not get the original's colors.
+     */
+    private static final Map<GTRecipe, int[]> OUTPUT_COLORS = new MapMaker().weakKeys().makeMap();
 
     private RecipeColors() {}
 
     public static int[] of(GTRecipe recipe, int[] fallback) {
         if (recipe == null) return fallback;
-        int[] colors = CACHE.computeIfAbsent(recipe, RecipeColors::compute);
+        int[] fromData = fromData(recipe.data);
+        if (fromData.length > 0) return fromData;
+        int[] colors = OUTPUT_COLORS.computeIfAbsent(recipe, RecipeColors::fromOutputs);
         return colors.length == 0 ? fallback : colors;
     }
 
-    private static int[] compute(GTRecipe recipe) {
-        if (recipe.data != null && recipe.data.contains(DATA_KEY)) {
-            int[] fromData = recipe.data.getIntArray(DATA_KEY);
-            if (fromData.length > 0) return fromData;
+    /** The colors in a recipe data tag, or an empty array. Public so a lane can test what its recipes carry. */
+    public static int[] fromData(CompoundTag data) {
+        if (data == null || !data.contains(DATA_KEY)) return new int[0];
+        Tag tag = data.get(DATA_KEY);
+        IntArrayList out = new IntArrayList();
+        if (tag instanceof CollectionTag<?> list) { // IntArrayTag, LongArrayTag and ListTag are all CollectionTags
+            for (Object element : list) {
+                if (element instanceof NumericTag n && out.size() < MAX_COLORS) out.add(n.getAsInt() & 0xFFFFFF);
+            }
         }
+        return out.toIntArray();
+    }
+
+    private static int[] fromOutputs(GTRecipe recipe) {
         IntArrayList out = new IntArrayList();
         List<Content> items = recipe.outputs.get(ItemRecipeCapability.CAP);
         if (items != null) {

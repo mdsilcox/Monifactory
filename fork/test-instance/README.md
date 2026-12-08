@@ -10,7 +10,8 @@ coordinator for the machine slot first.
    minutes, later ones about 1 minute).
 2. Make the client: `.\fork\test-instance\new-instance.ps1 -Name forkres-test-<lane>`. It copies the mod list of
    `monifactory-fork` (read only), adds the companion mod, links the instance to this checkout and writes
-   `kubejs\config\forkres_dev.json` (gitignored), which turns on the test pieces.
+   `kubejs\config\forkres_dev.json` (gitignored), which turns on the test pieces. It runs only in a git worktree
+   that none of the owner's instances links to, so test blocks never appear in a world the owner plays.
 3. Start the server: `.\fork\resource-checks\run.ps1 --serve [--mode normal|hard|expert]`. It boots a fresh
    world in local Docker on `127.0.0.1:25565` with the test pieces and runs `build-rig.txt` over RCON. Rig A
    (tier 1) runs on cobblestone at once; rig B (tier 4) stays idle until fed.

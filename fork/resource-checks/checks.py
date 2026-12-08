@@ -6,8 +6,9 @@
 with doForkResources off and on; <out dir>/base/<mode>.gtceu.yaml is the mode's gtceu.yaml on main. run.sh makes
 all of these. Exits 1 if any check fails. Standard library only.
 
+0. Dumps complete: enough recipes, none failed to dump, ore veins present, no dump error, no KubeJS error lines.
 1. Nothing changed: every flag-off recipe exists unchanged with the flag on (ignoring list order and tag aliases;
-   GTM's recycling recipes compared on the recycled item only, see recipe_key).
+   GTM's recycling recipes compared on the recycled item only, see recipe_key). 1b: no deposits with the flag off.
 2. Never earlier: the progression tier model (fork/notes/progression/tools/tiers.py), run with the flag off and on
    (deposits modeled at their minimum void miner tier): no item's first tier drops.
 3. Never the only source: every output of a new recipe or deposit is reachable with the flag off, unless it is one
@@ -77,20 +78,26 @@ def recipe_key(rec, tags):
 def outputs_of(recipe_json):
     """Item and fluid ids a recipe can output (GT outputs with chance 0 excluded), as i:/f: nodes."""
     found = set()
+    id_re = re.compile(r"[a-z0-9_.-]+:[a-z0-9_/.-]+")
 
-    def walk(x):
+    def walk(x, bare_ok=False):
+        # Ids come only from "item"/"id" (items) and "fluid" (fluids) fields. Other strings, such as an
+        # ingredient's "type" (gtceu:sized) or a tag, are never ids. A bare id string counts only where a recipe
+        # names its result directly ("result": "minecraft:stone", or a list of those).
         if isinstance(x, dict):
-            for k in ("item", "id"):
-                if isinstance(x.get(k), str) and ":" in x[k]:
-                    found.add("i:" + x[k])
-            if isinstance(x.get("fluid"), str):
-                found.add("f:" + x["fluid"])
-            for v in x.values():
-                walk(v)
+            for k, v in x.items():
+                if k in ("item", "id") and isinstance(v, str):
+                    if id_re.fullmatch(v):
+                        found.add("i:" + v)
+                elif k == "fluid" and isinstance(v, str):
+                    if id_re.fullmatch(v):
+                        found.add("f:" + v)
+                elif isinstance(v, (dict, list)):
+                    walk(v)
         elif isinstance(x, list):
             for v in x:
-                walk(v)
-        elif isinstance(x, str) and re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_/.-]+", x):
+                walk(v, bare_ok)
+        elif bare_ok and isinstance(x, str) and id_re.fullmatch(x):
             found.add("i:" + x)
 
     j = recipe_json
@@ -105,7 +112,7 @@ def outputs_of(recipe_json):
     else:
         for k in ("result", "results", "output"):
             if k in j:
-                walk(j[k])
+                walk(j[k], bare_ok=True)
     return found
 
 
@@ -149,6 +156,15 @@ class Report:
         self.lines.append(f"         {text}")
 
 
+def kubejs_errors(logs):
+    """ERROR and FATAL lines of a boot's KubeJS startup and server logs, or None if the logs are missing."""
+    files = [logs / "startup.log", logs / "server.log"]
+    if not all(f.exists() for f in files):
+        return None
+    return [line.strip() for f in files for line in f.read_text(encoding="utf-8", errors="replace").splitlines()
+            if re.search(r"\[(ERROR|FATAL)\]", line)]
+
+
 def first_tier_name(t):
     return TIERS[t] if t is not None else "never"
 
@@ -174,6 +190,13 @@ def check_mode(out, mode, rep):
             problems.append(f"{flag}: no GT ore veins")
         if (out / mode / flag / "world_error.json").exists():
             problems.append(f"{flag}: world dump error, see world_error.json")
+        # A script that throws loses its recipes quietly, and then every check below passes with "0 new". The
+        # pack's own baseline is 0 KubeJS error lines in every mode, so any error fails.
+        errors = kubejs_errors(out / mode / flag / "logs")
+        if errors is None:
+            problems.append(f"{flag}: no KubeJS logs (logs/startup.log, logs/server.log)")
+        elif errors:
+            problems.append(f"{flag}: {len(errors)} KubeJS error lines, first: {errors[0][:200]}")
     rep.check("0 dumps complete", not problems,
               "; ".join(problems) or f"{len(roff)} recipes off, {len(ron)} on, nothing failed to dump; "
               f"{len(on['vein_dump']['veins'])} ore veins")
@@ -195,13 +218,19 @@ def check_mode(out, mode, rep):
     for r in new[:40]:
         rep.note("new: " + r)
 
+    # Deposits are content like recipes: the flag gates them, so with it off there must be none.
+    off_deposits = [d["id"] for d in off["world_dump"]["deposits"]]
+    rep.check("1b no deposits with the flag off", not off_deposits,
+              f"{len(off_deposits)} bedrock ore deposits with the flag off"
+              + (": " + ", ".join(off_deposits[:20]) if off_deposits else ""))
+
     deposits = on["world_dump"]["deposits"]
-    untiered = [d["id"] for d in deposits if not d.get("minTier") or not d.get("controller")]
+    untiered = [f"{d['id']} (minTier {d.get('minTier')!r}, controller {d.get('controller')!r})" for d in deposits
+                if d.get("minTier") not in TIERS or not d.get("controller")]
     if untiered:
-        rep.check("2 never earlier", False, "deposits with no ForkResServer.depositMinTier entry: " + ", ".join(untiered))
+        rep.check("2 never earlier", False, "deposits without a valid ForkResServer.depositMinTier entry (minTier "
+                  "is a lowercase tier name such as \"hv\", controller a machine id): " + "; ".join(untiered))
         return
-    if off["world_dump"]["deposits"]:
-        rep.note("deposits defined with the flag off: " + ", ".join(d["id"] for d in off["world_dump"]["deposits"]))
 
     # 2. Never earlier: the tier model with the flag off and on.
     model_on_dir = out / mode / "on_model"

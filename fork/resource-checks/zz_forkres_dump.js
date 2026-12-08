@@ -111,7 +111,8 @@ function forkResDumpWorld() {
         const info = tiers[id] || {};
         deposits.push({
             id: id, dimensions: dims, materials: materials, outputs: info.outputs || outputs,
-            minTier: info.minTier || null, controller: info.controller || null,
+            // Passed through as written; checks.py rejects anything but a tier name ("hv").
+            minTier: info.minTier === undefined ? null : info.minTier, controller: info.controller || null,
             weight: def.weight(), size: def.size(), depletionAmount: def.depletionAmount(),
             depletionChance: def.depletionChance(), depletedYield: def.depletedYield(),
         });

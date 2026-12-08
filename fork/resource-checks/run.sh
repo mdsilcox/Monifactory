@@ -7,7 +7,7 @@
 #
 # --serve instead starts one test server (default Normal) with the test pieces on 127.0.0.1:25565, builds the sample
 # rigs from fork/test-instance/build-rig.txt and leaves it running for a test client (fork/test-instance/).
-# --selftest checks that check 1 still catches changes, on the last Normal mode dumps (selftest_check1.py).
+# --selftest proves the checks still catch what they are for, on doctored copies of the last Normal dumps (selftest.py).
 #
 # For each pack mode (default: all three) it boots a throwaway dedicated server in local Docker twice, with
 # doForkResources off and on, dumps recipes, ore veins, bedrock deposits and fluid veins
@@ -160,7 +160,7 @@ boot_and_dump() { # mode flag(on|off)
 mkdir -p "$WORK" "$OUT"
 if [ "$selftest" = 1 ]; then
     docker run --rm -v "$(win "$OUT"):/out" -v "$(win "$REPO"):/repo:ro" python:3.12-slim \
-        python /repo/fork/resource-checks/selftest_check1.py /out /repo
+        python /repo/fork/resource-checks/selftest.py /out /repo
     exit
 fi
 if [ "$checks_only" = 0 ]; then
