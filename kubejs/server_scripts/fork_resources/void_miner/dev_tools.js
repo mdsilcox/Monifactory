@@ -11,7 +11,8 @@
  * Use "execute in <dimension> run forkres_void ..." for other dimensions. Supplies are topped up once a second and
  * the output bus is emptied into a tally, so a miner runs for as long as the test needs.
  */
-if (global.forkResDev) {
+// A function, not a bare block: Rhino reports a top-level block's const as a redeclaration (AGENTS.md).
+if (global.forkResDev) (() => {
     const VoidMinerTest = {
         FluidStack: Java.loadClass("net.minecraftforge.fluids.FluidStack"),
         miners: {},
@@ -167,10 +168,14 @@ if (global.forkResDev) {
                         const logic = c == null ? null : c.getRecipeLogic();
                         const why = [];
                         if (logic != null) logic.getFancyTooltip().forEach(t => why.push(String(t.getString())));
+                        // Not formed: run the structure check once and say where it first fails.
+                        const state = c != null && !c.isFormed() ? c.getMultiblockState() : null;
+                        const err = state != null && !c.getPattern().checkPatternAt(state, false) ? state.error : null;
+                        if (err != null) why.push(`pattern: ${err.getErrorInfo().getString()} at ${err.getPos()}`);
                         say(ctx, `${k} Mk ${m.mk}: formed ${c != null && c.isFormed()}, ${logic == null ? "?" : logic.getStatus()}`
                             + ` ${why.join("; ")}, circuit ${m.circuit}, runs ${m.runs}, made ${JSON.stringify(m.made)}`);
                     });
                     return 1;
                 })));
     });
-}
+})();

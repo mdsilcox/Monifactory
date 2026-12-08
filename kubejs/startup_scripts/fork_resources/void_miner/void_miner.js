@@ -13,6 +13,21 @@ const VoidMinerStartup = {
     Localization: Java.loadClass("com.lowdragmc.lowdraglib.utils.LocalizationUtils"),
 
     /** Per Mk: casing, glass and frame material. Rates, parallels and hatch limits are in constants.js. */
+    /**
+     * Adds one aisle with its rows passed one by one: given a JS array, Rhino picks the wrong aisle overload and the
+     * structure never forms. One case per Mk height in shape.js (8, 10, 12, 15 rows).
+     */
+    aisle: (p, r) => {
+        switch (r.length) {
+        case 8: return p.aisle(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+        case 10: return p.aisle(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]);
+        case 12: return p.aisle(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11]);
+        case 15: return p.aisle(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12],
+            r[13], r[14]);
+        default: throw new Error(`void miner: no aisle call for ${r.length} rows`);
+        }
+    },
+
     MK: {
         1: { casing: "void_miner_casing_mk1", glass: "void_miner_glass_mk1", frame: "titanium" },
         2: { casing: "void_miner_casing_mk2", glass: "void_miner_glass_mk2", frame: "tungsten_steel" },
@@ -89,7 +104,7 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
             .appearanceBlock(() => Block.getBlock(casing))
             .pattern(definition => {
                 const pattern = FactoryBlockPattern.start();
-                VoidMinerShape.aisles(mk).forEach(rows => pattern.aisle(rows));
+                VoidMinerShape.aisles(mk).forEach(rows => S.aisle(pattern, rows));
                 pattern.where("@", Predicates.controller(Predicates.blocks(definition.get())))
                     .where("C", Predicates.blocks(casing).setMinGlobalLimited(minCasings)
                         // Named abilities, not the flag form of autoAbilities (foundation.md section 5).
