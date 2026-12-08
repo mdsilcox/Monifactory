@@ -27,6 +27,8 @@ Queue for the slot: E3 fix round (`--baseline` plus shots and EMI checks, about 
 
 ## Decisions (coordinator, within the spec)
 
+- 2026-12-07: E1 may fix `zz_forkres_dump.js` (bedrock ore deposit dimension loop: Rhino cannot `forEach` the `dimensionFilter` field; use the getter and an iterator) in its own branch as a separate harness-fix commit, since only E1 has deposits to prove it with.
+
 - 2026-12-07: E2 plunger recipes: the Zenithium rod joining `#forge:rods` (6 plunger recipes in check 1) is acceptable, since it only adds a late alternative ingredient. Lanes list such tag expansions and do not edit the harness to hide them.
 - 2026-12-07: Embeddium++ culls block entities past 64 blocks (32 vertical). The coordinator adds every resource system controller id to `config/embeddium++.toml` `tileEntities` whitelist on main in one edit; lanes do not touch it.
 - 2026-12-07: E0.2 assigned: `checks.py:338` crashes when a casing color arrives as an int; normalize, add a self-test case, and make any crash end as FAIL.
