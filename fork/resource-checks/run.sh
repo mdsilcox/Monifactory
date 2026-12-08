@@ -232,10 +232,22 @@ cd "$REPO"
 mkdir -p "$OUT/base"
 for mode in "${modes[@]}"; do
     case "$mode" in hard) mode_dir=hardmode ;; *) mode_dir="$mode" ;; esac
-    git show "${baseline:-main}:config-overrides/$mode_dir/gtceu.yaml" > "$OUT/base/$mode.gtceu.yaml"
-    if [ -n "$baseline" ] && [ ! -f "$OUT/$mode/base/ref.txt" ]; then
-        echo "--baseline: no baseline dumps for $mode in $OUT (run without --checks-only first)" >&2; exit 2
+    yaml_ref="${baseline:-main}"
+    if [ -n "$baseline" ]; then
+        # The base dumps must come from the ref asked for, at its current commit: refuse a stale or other baseline.
+        [ -f "$OUT/$mode/base/ref.txt" ] ||
+            { echo "--baseline: no baseline dumps for $mode in $OUT (run without --checks-only first)" >&2; exit 2; }
+        read -r booted_ref booted_commit < "$OUT/$mode/base/ref.txt"
+        want_commit="$(git rev-parse --verify --quiet "$baseline^{commit}")" ||
+            { echo "--baseline: '$baseline' is not a commit here (fetch it first?)" >&2; exit 2; }
+        if [ "$booted_commit" != "$want_commit" ]; then
+            echo "--baseline: the $mode baseline dumps were booted from $booted_ref ($booted_commit), but $baseline" \
+                "is now $want_commit; run again without --checks-only" >&2
+            exit 2
+        fi
+        yaml_ref="$booted_commit"
     fi
+    git show "$yaml_ref:config-overrides/$mode_dir/gtceu.yaml" > "$OUT/base/$mode.gtceu.yaml"
 done
 
 log "running the checks"

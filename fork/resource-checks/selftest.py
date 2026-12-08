@@ -175,6 +175,16 @@ def _new_material_recipe(recipes, world):
     recipes[new_id] = dict(copy.deepcopy(recipes["gtceu:cutter/oak_slab"]), id=new_id)
 
 
+def _late_from_nothing(recipes, world):
+    rid = "kubejs:fork_resources/selftest/late"
+    recipes[rid] = gt_recipe(rid, [late])
+
+
+def _orphan_output(recipes, world):
+    rid = "kubejs:fork_resources/selftest/only"
+    recipes[rid] = gt_recipe(rid, ["gtceu:selftest_unobtainium"])
+
+
 def _ungated_fluid_vein(recipes, world):
     v = dict(copy.deepcopy(world["fluidVeins"][0]), id="kubejs:selftest_fluid_vein")
     world["fluidVeins"].append(v)
@@ -213,7 +223,10 @@ CASES = {
     "baseline: existing recipe removed in both boots": (both(_remove_existing), "1 nothing changed", "FAIL", "baseline"),
     "baseline: new material's recipe in both boots, check 1": (both(_new_material_recipe), "1 nothing changed", "PASS", "baseline"),
     "baseline: new material's recipe in both boots, check 3": (both(_new_material_recipe), "3 never the only source", "PASS", "baseline"),
-    "baseline: ungated fluid vein in both boots": (both(_ungated_fluid_vein), "5 bedrock fluids unchanged", "FAIL", "baseline"),
+    # Checks 2 and 3 must read the base, not the branch's flag-off boot (which has the same recipe and would pass).
+    f"baseline: late item ({late}) from nothing in both boots": (both(_late_from_nothing), "2 never earlier", "FAIL", "baseline"),
+    "baseline: output with no other producer in both boots": (both(_orphan_output), "3 never the only source", "FAIL", "baseline"),
+    "baseline: ungated fluid vein in both boots":(both(_ungated_fluid_vein), "5 bedrock fluids unchanged", "FAIL", "baseline"),
     "baseline: branch flag-off changed alone, check 1a": (lambda c: _change_existing(c["off_recipes"]["recipes"], c["off"]),
                                                          "1a flag off against on", "FAIL", "baseline"),
 }

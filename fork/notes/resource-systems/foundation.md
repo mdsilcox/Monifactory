@@ -329,10 +329,15 @@ new recipe goes through checks 2 to 4, and a new fluid vein fails check 5.
 
 The report goes to `%TEMP%\forkres-harness\out\report.txt`; the exit code is the result. Server and KubeJS logs
 of every boot are kept beside the dumps (`out\<mode>\<base|off|on>\logs`), and the run prints each boot's KubeJS
-error count. `out\<mode>\base\ref.txt` names the ref and commit the baseline was booted from; a run without
-`--baseline` deletes old baseline dumps, so `--checks-only --baseline` never compares against a stale one.
+error count. `out\<mode>\base\ref.txt` names the ref and commit the baseline was booted from. A run without
+`--baseline` deletes old baseline dumps, and `--checks-only --baseline <ref>` stops with an error unless `<ref>`
+still resolves to the commit in `ref.txt` (the base `gtceu.yaml` is read from that commit too), so it never
+compares against a stale or different baseline.
 
-`selftest.py` (`--selftest`) runs `checks.py` on 30 doctored copies of the last Normal dumps and expects each to
+Rebase (or merge `main` into) the branch before submitting: the baseline is `main` as it is at run time, so if
+another lane merged first, its recipes are "missing" from the branch and check 1 fails until the branch has them.
+
+`selftest.py` (`--selftest`) runs `checks.py` on 32 doctored copies of the last Normal dumps and expects each to
 pass or fail one named check:
 
 - 0 fails on a KubeJS error line.
@@ -350,6 +355,8 @@ pass or fail one named check:
   off against on, and fails with the baseline. With the baseline (an untouched copy of the flag-off boot standing
   in for `<ref>`), an existing recipe changed or removed in both boots fails 1, a new material's recipe in both
   boots passes 1 and 3, a fluid vein added in both boots fails 5, and a change to the flag-off boot alone fails 1a.
+  A late item from nothing at ULV in both boots fails 2, and an item nothing else makes in both boots fails 3:
+  these keep checks 2 and 3 reading the base, since the branch's flag-off boot has the same recipe and would pass.
 
 Run it after any change to `checks.py`.
 
