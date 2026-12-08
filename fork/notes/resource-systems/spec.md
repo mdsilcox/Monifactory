@@ -22,7 +22,7 @@ Status: revised 2026-12-07 with the owner's answers. Nothing is built yet.
 
 - **Visually stunning.** The bar is GTNH's showpiece multiblocks (the Eye of Harmony's miniature solar system). Each system has an animated in-world render while running that shows what it does. Original designs, not copies of GTNH.
 - **Tier materials.** Each multiblock uses custom casings, frames and glass made of materials of its own tier (table per system below). Higher tiers of the same system look visibly grander.
-- **Art.** Textures are built from existing GT and pack textures (recolored, composited) or human-made assets. No AI-generated art in shipped files.
+- **Art.** Original pixel art drawn for this fork (scripted, so it can be rebuilt), mixed with composited GT and pack textures where they help. Plain recolors are not the goal. The owner approved this on 2026-12-08: "You can draw your own, AI does decently well at pixel art. Maybe a combo of 1 and 3."
 - **Performance.** Renders cull off-screen, scale down at distance and stop when the machine idles.
 
 ## 3. Void miner (HV to ZPM)

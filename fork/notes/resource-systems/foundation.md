@@ -186,11 +186,14 @@ Change these only through the coordinator.
   itself, because blocks register before GT materials exist; harness check "casing materials exist" fails a
   casing whose `casings.json` material is not a GT material.
 - `ForkRes.casingTexture(id)` gives the texture id for the controller model.
-- Before registering, add `{"id", "style", "material", "rgb"}` to `fork/tools/casings.json` and run
-  `builder\.venv\Scripts\python.exe fork\tools\make_casing_textures.py <gtceu jar> .`. It writes the texture, its
-  connected texture and the `.mcmeta` (LDLib connection) to `kubejs/assets/kubejs/textures/block/forkres/casing/`.
-  Use the material's own GT color (`material.getMaterialRGB()`) unless there is a reason not to; the harness notes
-  any drift. Commit the PNGs; they are recolors of GT's own textures, not new art.
+- Before registering, add `{"id", "style", "material", "rgb"}` to `fork/tools/casings.json`, draw the casing in
+  `casing_designs()` of `fork/tools/draw_textures.py` (an interior that tiles plus a frame; the shading ramp comes
+  from `rgb`) and run `uv run --with pillow python fork\tools\draw_textures.py <ad_astra jar> . --preview <png>`.
+  It writes the texture, its connected texture and the `.mcmeta` (LDLib connection) to
+  `kubejs/assets/kubejs/textures/block/forkres/casing/`; the preview shows each casing alone and as a connected
+  wall. Use the material's own GT color (`material.getMaterialRGB()`) unless there is a reason not to; the harness
+  notes any drift. Commit the PNGs. The style now only picks glass or metal; the E0 test casings keep their old
+  recolors.
 - Frames: use GT's own `Predicates.frames(GTMaterials.X)` of the tier material; no new frame blocks.
 - `ForkRes.dev` (`global.forkResDev`) is true only with `kubejs/config/forkres_dev.json` (gitignored). Test pieces
   register only then.

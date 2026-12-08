@@ -17,13 +17,13 @@ global.forkResDev = JsonIO.read("kubejs/config/forkres_dev.json") != null;
 const ForkRes = {
     dev: !!global.forkResDev,
 
-    /** Casing looks, each a GT casing texture recolored to a material. See fork/tools/make_casing_textures.py. */
+    /** Casing kinds: glass registers as translucent glass, the rest as metal. Looks are drawn in fork/tools/draw_textures.py. */
     CASING_STYLES: ["plated", "robust", "sturdy", "glass"],
 
     /**
      * Registers a tier casing, kubejs:<id>, from its baked texture (kubejs:block/forkres/casing/<id>).
-     * Add the casing to fork/tools/casings.json and run make_casing_textures.py first: that bakes the GT casing
-     * texture of the chosen style in the material's color, connected textures included.
+     * Add the casing to fork/tools/casings.json and draw it in fork/tools/draw_textures.py first: that writes its
+     * texture, connected textures included.
      *
      * The glass style registers as translucent glass, the others as metal casings like GT's own.
      *

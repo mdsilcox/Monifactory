@@ -38,7 +38,7 @@ const VoidMinerStartup = {
 
 StartupEvents.registry("block", event => {
     // Each Mk is made of its own tier's metals (spec section 3 table): a casing, a laminated glass and, for Mk IV,
-    // a darmstadtium trim. Textures are GT casings recolored by fork/tools/make_casing_textures.py.
+    // a darmstadtium trim. Textures are drawn by fork/tools/draw_textures.py.
     ForkRes.tierCasing(event, "void_miner_casing_mk1", "stainless_steel", "plated", "Stainless Void Miner Casing");
     ForkRes.tierCasing(event, "void_miner_glass_mk1", "titanium", "glass", "Titanium Void Miner Glass");
     ForkRes.tierCasing(event, "void_miner_casing_mk2", "tungsten_steel", "robust", "Tungstensteel Void Miner Casing");
