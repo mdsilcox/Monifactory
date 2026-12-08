@@ -142,10 +142,10 @@
 		{
 			dependencies: ["E3D14DD5343F88E3"]
 			description: [
-				"The controller's screen says what is below: the deposit, its ores and the chunk's yield. When the miner idles, hover the warning icon:"
+				"The controller's screen says what is below: the deposit, its ores and the chunk's yield. When the miner idles, the same screen says why:"
 				""
-				"&9-&r &cNo bedrock ore deposit&r: this chunk is on a seam, or the dimension has none. Move it"
-				"&9-&r &cneeds a Void Miner Mk ...&r: the deposit is above this Mk"
+				"&9-&r &cNo ore deposit in this chunk&r: this chunk is on a seam, or the dimension has none. Move it"
+				"&9-&r &cDeposit needs Mk ... or better&r: the deposit is above this Mk"
 				"&9-&r &cNeeds a ... energy hatch&r: the deposit's tier needs at least one hatch of that voltage"
 				""
 				"While it runs, the rift glows in the colors of the ores coming up."

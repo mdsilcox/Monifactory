@@ -182,7 +182,7 @@ const voidMinerModify = (machine, recipe) => {
 global.voidMinerModify = (machine, recipe) =>
     VoidMinerLogic.guard(() => voidMinerModify(machine, recipe)) || VoidMinerJava.ModifierFunction.NULL;
 
-global.voidMinerDisplay = (machine, lines) => {
+const voidMinerDisplay = (machine, lines) => {
     const L = VoidMinerLogic;
     const level = machine.getLevel();
     if (level == null || level.isClientSide() || !machine.isFormed()) return;
@@ -214,4 +214,9 @@ global.voidMinerDisplay = (machine, lines) => {
         lines.add(Text.translatable("forkres.void_miner.display.parallels", [`${VoidMiner.MK[mk].parallels}`,
             VoidMiner.MK[dep.mk].tier.toUpperCase()]).gray());
     }
+};
+
+// Guarded like the modifier: a script error leaves the extra lines out instead of breaking the screen.
+global.voidMinerDisplay = (machine, lines) => {
+    VoidMinerLogic.guard(() => voidMinerDisplay(machine, lines));
 };

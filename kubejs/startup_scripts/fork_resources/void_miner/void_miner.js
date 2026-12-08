@@ -71,11 +71,14 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
     const S = VoidMinerStartup;
     const L = S.Localization;
 
-    // The run mode recipes have no outputs of their own (the chunk decides), so EMI says what they do.
+    // The run mode recipes have no outputs of their own (the chunk decides), so EMI says what they do. Short lines:
+    // the recipe panel doesn't wrap them. No "%" in a line either: GT formats each line once more, and a "%" there
+    // turns the line into "Format error".
     GTRecipeTypes.get("void_miner")
         .addDataInfo(data => L.format("forkres.void_miner.emi.output"))
-        .addDataInfo(data => L.format("forkres.void_miner.emi.boost", `${data.getInt("forkres_boost")}%`))
-        .addDataInfo(data => L.format("forkres.void_miner.emi.power"));
+        .addDataInfo(data => L.format("forkres.void_miner.emi.boost", `${data.getInt("forkres_boost") / 100}`))
+        .addDataInfo(data => L.format("forkres.void_miner.emi.power"))
+        .addDataInfo(data => L.format("forkres.void_miner.emi.power_tier"));
 
     [1, 2, 3, 4].forEach(mk => {
         const m = S.MK[mk];
