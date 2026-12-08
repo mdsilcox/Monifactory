@@ -10,7 +10,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E1 void miner | 1b9b6c17 (main merged, ctx.phase); queued for harness and in-game testing | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | gate PASS at a2d9894b; fixes at 09c29d4e (pump circuits 11 to 13, pump rebalanced per EU, idle freeze; lang key kept, it is the recipe type title); needs full `--baseline` rerun in the slot | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
-| E3 star lifter | submitted at 5f58370d (baseline PASS, 0 ungated, 13 new recipes); coordinator gate review running; idle look likely needs a dormant visual | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
+| E3 star lifter | gate FAIL at 5f58370d on Visuals 7 (idle bare frame); fixing: dormant look, ray reach clamp, hotter star body, LOD, middle-depth yields; then baseline rerun and new shots | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
@@ -23,7 +23,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 | Minecraft client (this PC) | E1: `--baseline` harness run, about 16 min | 2026-12-07 |
 | `ssh dev` | free | |
 
-Queue for the slot: E2 full `--baseline` plus 5 min in game (about 25 min), then E3 idle-state shots (about 15 min, dormant look e5d54c43), then E1 `--serve` in-game session (long).
+Queue for the slot: E2 full `--baseline` plus 5 min in game (about 25 min), then E3 fix round: `--baseline` plus idle and running shots and EMI checks (about 35 min), then E1 `--serve` in-game session (long).
 
 ## Decisions (coordinator, within the spec)
 
