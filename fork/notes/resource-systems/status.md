@@ -21,10 +21,10 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | E3: reshoot on 46819620 (near and far running, 2 idle near, FPS), about 10 min | 2026-12-08 |
+| Minecraft client (this PC) | E1: `--serve` in-game session (long) | 2026-12-08 |
 | `ssh dev` | free | |
 
-Queue for the slot: E1 `--serve` in-game session (long), after E3's reshoot.
+Queue for the slot: empty.
 
 ## Decisions (coordinator, within the spec)
 
