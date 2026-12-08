@@ -8,7 +8,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 |---|---|---|---|---|
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted on origin; local deleted once wt-e0 switches | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
 | E0.1 harness follow-up | in progress (assigned to the E0 session) | same as E0 | `fork-res/e0-1-harness` in `../wt-e0` | none yet |
-| E1 void miner | in progress | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E1 void miner | first pass at 57731a10; queued for harness and in-game testing | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | first pass at 6071eaf3; queued for in-game testing | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | none |
 | E3 star lifter | first pass at 93e4ba7e (not yet in game or harness); in-game testing | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
 
@@ -23,9 +23,12 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 | Minecraft client (this PC) | E3: `run.ps1 --serve` plus `forkres-test-e3`, about 2 to 3 hours; releases between jobs on request | 2026-12-07 |
 | `ssh dev` | free | |
 
-Queue for the slot: E2 next (`--serve` plus `forkres-test-e2`, 60 to 90 minutes, first pass 6071eaf3), then E1 when it asks. E3 releases between jobs if asked.
+Queue for the slot: E2 next (`--serve` plus `forkres-test-e2`, 60 to 90 minutes), then E1 (harness normal, hard, expert, then `--serve` plus `forkres-test-e1`). E3 releases between jobs if asked.
 
 ## Decisions (coordinator, within the spec)
+
+- 2026-12-07: E1 deposits: vein size 15 at `bedrockOreDistance` 16 (one-chunk seam, no `gtceu.yaml` change), `yield(75,100)`, no depletion. Quest and controller text must say a region shares one deposit and the next is about 256 blocks away.
+- 2026-12-07: `fork/mod/build.ps1` (Gradle in Docker) does not need the slot; lanes share the `forkres-gradle` volume and retry on a lock timeout.
 
 - 2026-12-07: Lane conventions for all lanes. Lang: own file `kubejs/assets/forkres_<system>/lang/en_us.json`. Quests: one new chapter file each in `config/ftbquests/quests/chapters/` (shared by all modes; `config-overrides` only holds `genesis.snbt`), Main Progression group `18F0ED1F9A002C08`, `order_index` void miner 8, space elevator 9, star lifter 10, gated by a `doForkResources` gamestage quest inside each lane's own chapter (own ids, no cross-lane references), fresh unique ids, no edit to `chapter_groups.snbt` (the owner has uncommitted changes to it in the main checkout, so a merge touching it would fail). Fluids and items in the lane's own folder. Appends to `fork/tools/casings.json` and `fork_ids.txt` are fine. E3 may add a default-off composite option to `make_casing_textures.py` if existing outputs stay byte-identical.
 
