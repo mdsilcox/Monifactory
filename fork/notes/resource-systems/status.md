@@ -61,7 +61,7 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Notes for the owner at the end
 
-- Optional harness polish (non-blocking, from the E0.2 review): print "all checks ran: stopped after <check>" at the three early returns; assert no warning in the numeric-color self-test; check exit codes in the self-test; delete `report.txt` before the `--baseline` guards in `run.sh`; pin `--checks-only` to the tree that produced the dumps.
+- Optional harness polish (non-blocking, from the E0.2 review): print "all checks ran: stopped after <check>" at the three early returns; assert no warning in the numeric-color self-test; check exit codes in the self-test; delete `report.txt` before the `--baseline` guards in `run.sh`; pin `--checks-only` to the tree that produced the dumps. Note in `foundation.md` that `--selftest` needs dumps from a clean `main` boot (on a lane's dumps its check 3 cases go BAD from the same `fork_ids.txt` mismatch).
 
 - Rhino gotchas from E3 to add to `AGENTS.md` after the lanes merge (coordinator): no `const` or `let` inside nested blocks of callbacks Rhino calls repeatedly, `Math.SQRT2` is undefined, read the dimension with `level.getDimension()`.
 - Owner balance pass in play: each system's `constants.js`.
