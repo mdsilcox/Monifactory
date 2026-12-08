@@ -327,6 +327,14 @@ new recipe goes through checks 2 to 4, and a new fluid vein fails check 5.
 5. Bedrock fluids unchanged: fluid vein definitions equal before, off and on, and `infiniteBedrockOresFluids` in
    every boot equal to `<ref>`'s `gtceu.yaml` (`main`'s without the baseline).
 
+Each mode also gets "casing materials exist" (every `casings.json` material is a GT material) and warnings, not
+failures, when a casing's baked `rgb` differs from its material's color in game. Colors are compared as 6
+uppercase hex digits (`hex_color`): KubeJS turns an `rgb` made only of decimal digits, such as naquadah alloy's
+"323232", into the number 323232 in the dump (the digits read as decimal, not the RGB value 0x323232), so an int
+up to 999999 is read back as its digits and a larger one as RGB. Each mode ends with "all checks ran": PASS when
+it got to the end, FAIL naming the exception and its `checks.py` line when anything crashed, so a crash is always
+a failed run. `report.txt` is deleted before the checks start, so an earlier PASS is never left in its place.
+
 The report goes to `%TEMP%\forkres-harness\out\report.txt`; the exit code is the result. Server and KubeJS logs
 of every boot are kept beside the dumps (`out\<mode>\<base|off|on>\logs`), and the run prints each boot's KubeJS
 error count. `out\<mode>\base\ref.txt` names the ref and commit the baseline was booted from. A run without
@@ -334,11 +342,15 @@ error count. `out\<mode>\base\ref.txt` names the ref and commit the baseline was
 still resolves to the commit in `ref.txt` (the base `gtceu.yaml` is read from that commit too), so it never
 compares against a stale or different baseline.
 
+`--checks-only` reads `fork_ids.txt`, `forbidden.txt` and `tiers.py` from the current checkout; run it from the
+branch that produced the dumps.
+
 Rebase (or merge `main` into) the branch before submitting: the baseline is `main` as it is at run time, so if
 another lane merged first, its recipes are "missing" from the branch and check 1 fails until the branch has them.
 
-`selftest.py` (`--selftest`) runs `checks.py` on 32 doctored copies of the last Normal dumps and expects each to
-pass or fail one named check:
+`selftest.py` (`--selftest`) first checks `hex_color` on 13 raw values (hex strings, digits as numbers, RGB
+ints, junk), then runs `checks.py` on 35 doctored copies of the last Normal dumps and expects each to pass or
+fail one named check:
 
 - 0 fails on a KubeJS error line.
 - 1 fails on a changed duration, a changed recycled item and a removed recipe; it passes a recycling amount change.
@@ -351,6 +363,8 @@ pass or fail one named check:
 - 2 fails on Mars stone made into a ZPM item at ULV (not vacuous: the stone is reached) and passes on Mars stone
   made into an item first made at IV (gated: the stone is not free at ULV).
 - 5 fails on a changed fluid vein yield and a flipped `infiniteBedrockOresFluids`; it passes the untouched dumps.
+- "all checks ran" passes the untouched dumps and a casing color that arrives as the number 323232, and fails when
+  `checks.py` crashes (a `casingColors` that is not an object).
 - The blind spot, shown both ways: the same change to an existing recipe in both of the branch's boots passes
   off against on, and fails with the baseline. With the baseline (an untouched copy of the flag-off boot standing
   in for `<ref>`), an existing recipe changed or removed in both boots fails 1, a new material's recipe in both
