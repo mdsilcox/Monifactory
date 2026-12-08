@@ -147,7 +147,10 @@ hook in KubeJS.
 
 **Mercury orbit id: `ad_astra:mercury_orbit`**, confirmed from `data/ad_astra/dimension/mercury_orbit.json` in
 `ad_astra-forge-1.20.1-1.15.21.jar` (and `planets/mercury.json` names it as Mercury's orbit). The pack's
-`server_scripts/mods/Ad_Astra.js:434-438` already makes a Mercury space station craftable.
+`server_scripts/mods/Ad_Astra.js:434-438` already makes a Mercury space station craftable. The progression model
+(`fork/notes/progression/tools/tiers.py`, `DIM_ROCKET`) gates `ad_astra:mercury_orbit` behind the tier 3 rocket,
+as for Mercury itself (one planet entry, `"tier": 3`), so check 2 models an E3 recipe with that dimension
+correctly.
 
 ## 5. Frozen interfaces for E1 to E3
 
@@ -210,8 +213,23 @@ Change these only through the coordinator.
   (`fadeTicks`, 30) so the idle state is never a hard cut, frustum culling via the bounding box, view distance
   (160 blocks by default), three levels of detail (`lodNear` 32, `lodMid` 80 blocks), and the machine's facing,
   upward facing and flip (local space: +Y machine up, +Z back into the structure, +X right when facing the front).
-- `RenderContext`: pose, buffers, time (ticks plus partial), fade, lod, camera distance, recipe progress, the
-  running recipe, its colors, camera billboard vectors; `ctx.byLod(near, mid, far)` picks a detail level.
+- `RenderContext`: pose, buffers, time, fade, lod, camera distance, recipe progress, the running recipe, its
+  colors, camera billboard vectors, the raw `gameTime` (long) and `partialTick`; `ctx.byLod(near, mid, far)`
+  picks a detail level.
+- Animate with `ctx.phase(periodTicks)`: where this frame is in a loop of that many ticks, 0 up to (not
+  including) 1, for example `rotateY(ctx.phase(200) * Mth.TWO_PI)` (one turn per 10 s) or
+  `Mth.sin(ctx.phase(40) * Mth.TWO_PI)` (a 2 s pulse). It reduces the game time with integer math before the
+  partial tick is added, so it is exact in a world of any age and loops with no jump. Why: past about 8M ticks
+  (under 5 real days of world time) `gameTime + partialTick` as a float drops the partial tick, so motion moved
+  only once per tick, and past 2^24 ticks only every other tick. `Mth.sin` fails much sooner: its table lookup
+  casts `value * 10430` to int, which saturates once the argument passes about 205,900, so the sample's
+  `Mth.sin(time * 0.15f)` pulse stopped dead after about 1.4M ticks (19 hours). Keep `Mth.sin` arguments small;
+  `phase * Mth.TWO_PI` always is.
+  `ctx.time()` is kept for code that uses it: it is now the game time wrapped every 72000 ticks (one real hour)
+  plus the partial tick, identical to before in a new world. Motion whose period divides 72000 stays seamless;
+  anything else jumps once an hour, so new code uses `phase`. The math is `RenderTime` (plain Java), and
+  `fork/mod/src/test/.../RenderTimeTest` proves it at gameTime 2e9: the old float time is frozen there, while
+  `phase` and `time` still rise at partial ticks 0, 0.25, 0.5 and 0.75 and loop seamlessly. `.\fork\mod\build.ps1` runs the tests.
 - `RenderKit`: glow sprites, rings, beams, spheres, color mixing; `ForkRenderTypes.GLOW` (additive) and `TINT`.
 - `RecipeColors.of(recipe, fallback)`: colors of what the running recipe makes, from its output materials, or
   from recipe data `forkres_colors` when set: `.addData("forkres_colors", [0xFF00FF, 0x00FFFF])` (any list of
@@ -252,49 +270,95 @@ Multiblock pitfalls the sample hit, so lanes don't hit them again:
 
 ## 6. The check harness (spec section 8)
 
+**Lanes submit with the baseline run:**
+
 ```
-.\fork\resource-checks\run.ps1                 # all three modes, about 12 minutes
-.\fork\resource-checks\run.ps1 --mode normal   # one mode, about 4 minutes
-.\fork\resource-checks\run.ps1 --checks-only   # rerun the checks on the last dumps
-.\fork\resource-checks\run.ps1 --selftest      # prove the checks still catch what they are for (about 6 minutes)
+.\fork\resource-checks\run.ps1 --baseline      # submit with this: main, then the branch off and on, 3 modes, about 16 minutes
+.\fork\resource-checks\run.ps1 --baseline <ref> --mode normal   # another ref, one mode
+.\fork\resource-checks\run.ps1                 # quicker, flag off against on only (misses startup changes, below)
+.\fork\resource-checks\run.ps1 --checks-only [--baseline]       # rerun the checks on the last dumps
+.\fork\resource-checks\run.ps1 --selftest      # prove the checks still catch what they are for
 ```
 
-Per mode it boots a throwaway dedicated server in local Docker twice, flag off and on: the dev server's image, its
-own volume `forkres-harness-data`, a fresh Lost Cities world each boot (Lost Cities cannot place a spawn in a flat
+Per mode it boots a throwaway dedicated server in local Docker, once per state: the dev server's image, its own
+volume `forkres-harness-data`, a fresh Lost Cities world each boot (Lost Cities cannot place a spawn in a flat
 world). Each boot dumps recipes, ore veins, bedrock ore deposits, fluid veins and the relevant config
-(`zz_forkres_dump.js`). `checks.py` then runs:
+(`zz_forkres_dump.js`, always the branch's copy).
 
-0. Dumps complete: at least 20000 recipes each (the pack has 68911 in Normal), none failed to dump, ore veins
-   present, no dump error, and **no KubeJS ERROR or FATAL line** in the boot's startup and server logs (the
-   pack's baseline is 0 in every mode; a lane script that throws loses its recipes, and checks 1 to 4 would then
-   pass on nothing). Without check 0 an empty dump passes everything (it did, once, before the dump was fixed).
-1. Nothing changed: every recipe of the off dump is in the on dump, unchanged, ignoring list order and which of
-   two equivalent tags an ingredient names. GTM's generated recycling recipes (`*_recycling`, about 11600) are
-   compared on the recycled item only: their output amounts, and the arc furnace's oxygen, come from material info
-   that GTM works out differently on each boot. Measured: two Normal boots with the flag off differed in 605 recipes
-   compared raw, in 205 after normalizing order and tags (all recycling), and in 0 with the rule above.
-   **So lanes must not call `.addMaterialInfo(...)` on recipes for existing items**: a change to an existing item's
-   recycling would not be caught.
+- Without `--baseline`: two boots, the branch with the flag off and on. The flag-off boot is the "before".
+- With `--baseline [<ref>]` (default `main`): first `<ref>` as it is (its own scripts, configs and flag state; the
+  mods and the companion jar are the branch's), then the branch off and on. `<ref>` is the "before".
+
+**Why the baseline matters.** Whatever a startup script registers exists whatever the flag: a new GT material and
+the recipes GTM generates for it, a flag added to an existing material (which changes or adds that material's
+recipes), recycling changes, fluid veins defined outside the flag. All of it is in both of the branch's boots, so
+off against on never shows it. Against `<ref>` it shows: a changed or removed existing recipe fails check 1, a
+new recipe goes through checks 2 to 4, and a new fluid vein fails check 5.
+
+`checks.py` then runs (before = `<ref>` or the flag-off boot):
+
+0. Dumps complete, for every boot: at least 20000 recipes (the pack has 68911 in Normal), none failed to dump,
+   ore veins present, no dump error, and **no KubeJS ERROR or FATAL line** in the boot's startup and server logs
+   (the pack's baseline is 0 in every mode; a lane script that throws loses its recipes, and checks 1 to 4 would
+   then pass on nothing). Without check 0 an empty dump passes everything (it did, once, before the dump was fixed).
+1. Nothing changed: every recipe from before is in the flag-on dump, unchanged, ignoring list order and which of
+   two equivalent tags an ingredient names. New recipes may appear. GTM's generated recycling recipes
+   (`*_recycling`, about 11600) are compared on the recycled item only: their output amounts, and the arc
+   furnace's oxygen, come from material info that GTM works out differently on each boot. Measured: two Normal
+   boots with the flag off differed in 605 recipes compared raw, in 205 after normalizing order and tags (all
+   recycling), and in 0 with the rule above. **So lanes must not call `.addMaterialInfo(...)` on recipes for
+   existing items**: a change to an existing item's recycling amounts would not be caught.
+   1a (baseline only). The same from the branch's flag-off boot to its flag-on boot.
    1b. No deposits with the flag off.
-2. Never earlier: `fork/notes/progression/tools/tiers.py` on both dumps, deposits modeled as recipes at their
-   minimum tier; no item's first tier may drop.
-3. Never the only source: every output of a new recipe or deposit has a producer in the off dump, unless it is one
-   of the fork's own new items (`fork_ids.txt`) that no flag-off recipe names. Outputs are read from `item`/`id`
-   and `fluid` fields only, so GT's `gtceu:sized` ingredient type and fluid ids are not mistaken for items.
+   With the baseline the report also lists the recipes that are in the branch with the flag off but not in
+   `<ref>`: a new material's own generated recipes belong there; a lane recipe there is one the flag fails to gate.
+2. Never earlier: `fork/notes/progression/tools/tiers.py` on before and on the flag-on dump, deposits modeled as
+   recipes at their minimum tier; no item's first tier may drop. The model seeds world items per dimension behind
+   its rocket (`DIM_ROCKET`): ore veins, and the planet surface blocks (`ad_astra:<planet>_stone`, `_cobblestone`,
+   `_sand`, Glacio's `permafrost`). Before E0.1 the surface blocks were never reached (recipes make them only from
+   each other), so check 2 passed vacuously on anything built from them. Their first tiers follow the rockets:
+   Moon HV; Mars IV; Venus and Mercury IV in Normal, LuV in Hard and Expert; Glacio ZPM. Adding the seeds changed
+   no flag-off item's first tier in any mode and made 119 more items reachable per mode.
+3. Never the only source: every output of a new recipe or deposit has a producer before, unless it is one of the
+   fork's own new items (`fork_ids.txt`) that no recipe from before names. Outputs are read from `item`/`id` and
+   `fluid` fields only, so GT's `gtceu:sized` ingredient type and fluid ids are not mistaken for items. A new
+   material's items count as the fork's own only if `fork_ids.txt` matches them.
 4. No progression items: no new recipe or deposit outputs anything matching `forbidden.txt`.
-5. Bedrock fluids unchanged: fluid vein definitions and `infiniteBedrockOresFluids` equal off and on, and equal
-   to `main`.
+5. Bedrock fluids unchanged: fluid vein definitions equal before, off and on, and `infiniteBedrockOresFluids` in
+   every boot equal to `<ref>`'s `gtceu.yaml` (`main`'s without the baseline).
 
 The report goes to `%TEMP%\forkres-harness\out\report.txt`; the exit code is the result. Server and KubeJS logs
-of every boot are kept beside the dumps (`out\<mode>\<flag>\logs`), and the run prints each boot's KubeJS error
-count.
+of every boot are kept beside the dumps (`out\<mode>\<base|off|on>\logs`), and the run prints each boot's KubeJS
+error count. `out\<mode>\base\ref.txt` names the ref and commit the baseline was booted from. A run without
+`--baseline` deletes old baseline dumps, and `--checks-only --baseline <ref>` stops with an error unless `<ref>`
+still resolves to the commit in `ref.txt` (the base `gtceu.yaml` is read from that commit too), so it never
+compares against a stale or different baseline.
 
-`selftest.py` (`--selftest`) runs `checks.py` on 17 doctored copies of the last Normal dumps and expects each to
-pass or fail one named check: a KubeJS error line (0 fails); a changed duration, a changed recycled item, a
-removed recipe (1 fails) and a recycling amount change (1 passes); a flag-off deposit (1b fails); a late item
-made from nothing at ULV, a deposit of it, a numeric `minTier` (2 fails) and a raw iron deposit at HV (2 and 3
-pass); copies of real GT recipes with sized items and fluid outputs and a fork's own item (3 passes) and an
-item nothing else makes (3 fails); a dragon egg output (4 fails). Run it after any change to `checks.py`.
+Rebase (or merge `main` into) the branch before submitting: the baseline is `main` as it is at run time, so if
+another lane merged first, its recipes are "missing" from the branch and check 1 fails until the branch has them.
+
+`selftest.py` (`--selftest`) runs `checks.py` on 32 doctored copies of the last Normal dumps and expects each to
+pass or fail one named check:
+
+- 0 fails on a KubeJS error line.
+- 1 fails on a changed duration, a changed recycled item and a removed recipe; it passes a recycling amount change.
+- 1b fails on a flag-off deposit.
+- 2 fails on a late item made from nothing at ULV, a deposit of it and a numeric `minTier`; 2 and 3 pass a raw
+  iron deposit at HV.
+- 3 passes copies of real GT recipes (sized items, fluid outputs) and a fork's own item; it fails an item nothing
+  else makes.
+- 4 fails on a dragon egg output.
+- 2 fails on Mars stone made into a ZPM item at ULV (not vacuous: the stone is reached) and passes on Mars stone
+  made into an item first made at IV (gated: the stone is not free at ULV).
+- 5 fails on a changed fluid vein yield and a flipped `infiniteBedrockOresFluids`; it passes the untouched dumps.
+- The blind spot, shown both ways: the same change to an existing recipe in both of the branch's boots passes
+  off against on, and fails with the baseline. With the baseline (an untouched copy of the flag-off boot standing
+  in for `<ref>`), an existing recipe changed or removed in both boots fails 1, a new material's recipe in both
+  boots passes 1 and 3, a fluid vein added in both boots fails 5, and a change to the flag-off boot alone fails 1a.
+  A late item from nothing at ULV in both boots fails 2, and an item nothing else makes in both boots fails 3:
+  these keep checks 2 and 3 reading the base, since the branch's flag-off boot has the same recipe and would pass.
+
+Run it after any change to `checks.py`.
 
 Harness pitfalls found while building it (fixed, noted for whoever edits it): the work folder must not be under
 `%LOCALAPPDATA%` (the Claude app's sandbox virtualizes it, so Docker sees empty folders); files copied into the
