@@ -77,6 +77,7 @@ After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (see the
 
 ## Log
 
+- 2026-12-08: Done. Report to the owner published (private artifact "Fork resource systems report", https://claude.ai/artifact/BLG9bj3fPmY2na23hioMQv) with scores, final checks, screenshots and owner steps. Left for the owner: install the mod jar, balance pass, delete test instances forkres-test-e0 to e3. `../wt-final` removed.
 - 2026-12-08: Final verification on `main` cdbb0cf2 (`--baseline 8ec53928`, all modes, 864 s, from a clean worktree): 0 KubeJS errors in 9 boots (startup 58/58, server 170/170); checks 0, 1a, 1b, 2, 3, 4, 5, casings pass in every mode; check 1 fails only on E2's 6 accepted plunger recipes; ungated recipes 72/72/68, all zenithium; 51 deposits; 0 items earlier; 0 only from the fork; fluid veins 26 = 26. Extra `ClientLevel` dist lines in normal/on are pack-wide Rhino reflection noise (also in hard and expert base boots). Report in the evidence folder `final/`.
 - 2026-12-08: E1 polish merged as cdbb0cf2 (coordinator read the diff; E1 ran eslint and a normal-mode baseline boot: 0 KubeJS errors, only the accepted plunger recipes in check 1). Final verification started from `../wt-final`.
 - 2026-12-08: E1 gate 2 PASS at 01ab0194 (Clarity 8: prospector warmup verified against GTM bytecode). Merged as af2934f4; all four lanes are on `main`. Polish round requested from E1, then final verification.
