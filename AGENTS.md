@@ -8,6 +8,7 @@ The owner's fork (mdsilcox/Monifactory) of Omicron-Industries/Monifactory: Minec
 - `defaultconfigs/` is copied into a world's `serverconfig/` only when the world is created. An existing world keeps its own copy in `saves/<world>/serverconfig/`.
 - Never remove or rename a registered item, block or fluid: it vanishes from saved worlds. Use the deprecation helpers (`kubejs/startup_scripts/deprecation_pipeline.js`) instead.
 - `.gitignore` ignores `config/*` with an allowlist: tracked config files are fine, but a new one needs `git add -f`.
+- KubeJS runs on Rhino: no `const` or `let` inside nested blocks of a callback that runs more than once (Rhino reports a redeclaration on the second pass; declare at function level), `Math.SQRT2` and the other Math constants are undefined (use `Math.sqrt(2)`), and read a level's dimension with `level.getDimension()`, not `level.dimension()`.
 - Lint before committing: `cd kubejs && npm install && npx eslint` (`--fix` repairs style). Files are LF; indent is 4 spaces (2 for json, yml and md; tabs for snbt).
 - The `build/` tool (packaged client and server, gametest boot) needs Node 26 and a CurseForge API key. Neither is set up here; this machine has Node 24.
 - Each game launch rewrites tracked configs with CRLF line endings, so `git status` lists them while `git diff` shows nothing. `git add -u config` clears them.

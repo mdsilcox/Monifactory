@@ -9,9 +9,9 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted locally and on origin | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E0.2 casing color and crash fix | merged into `main` (8ec53928) | same as E0 | deleted locally and on origin | Rules 9, Clarity 9, Perf 9, Code 8, PASS |
-| E1 void miner | `--baseline` run done (1 KubeJS error line per flag-on boot, fixing offline); queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
-| E2 space elevator | gate PASS at a2d9894b; fixes at 09c29d4e (pump circuits 11 to 13, pump rebalanced per EU, idle freeze; lang key kept, it is the recipe type title); full `--baseline` dumps done (0 KubeJS errors), idle freeze confirmed in game; merging main and rerunning `--checks-only` | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
-| E3 star lifter | gate FAIL at 5f58370d on Visuals 7; all five fixes at 10ad5e12 (dormant ember, ray clamp, hot star body, LOD 16/48, middle depth 8000 mB and 62 units per 1000 mB); queued for slot | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
+| E1 void miner | `--baseline 8ec53928` run done at a70fe0d9: 0 KubeJS errors in 9 boots, 51 deposits, checks pass except check 1 on E2's 6 accepted plunger recipes; queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E2 space elevator | merged into `main` (90f01112); idle freeze and checks-only rerun verified by coordinator | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | deleted locally and on origin (`../wt-e2` detached) | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
+| E3 star lifter | merged into `main` (c1b3b324) after the reshoot on 46819620 (clean star body, brighter idle cage); Rhino gotchas added to AGENTS.md | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | deleted locally and on origin (`../wt-e3` detached) | V8 T8 R10 B8 P8 C9 Perf8 Code9, PASS (2nd) |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
@@ -21,12 +21,14 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | E3: fix round at 65e6a002 (`--baseline`, shots, FPS and TPS, EMI), about 35 min | 2026-12-08 |
+| Minecraft client (this PC) | E1: `--serve` in-game session (long) | 2026-12-08 |
 | `ssh dev` | free | |
 
-Queue for the slot: E1 next (one `--mode normal` boot to prove its dump fix, full `--baseline`, then `--serve` in-game session, long).
+Queue for the slot: empty.
 
 ## Decisions (coordinator, within the spec)
+
+- 2026-12-08: Baseline for every lane run and the final run is `--baseline 8ec53928` (last main before any lane merged), not `main`: once a lane is on main, the "before" boot already names its items and check 3's fork-own exemption breaks. Any main commit up to d6dcdc7d is equivalent (only `status.md` changed).
 
 - 2026-12-07: E1 may fix `zz_forkres_dump.js` (bedrock ore deposit dimension loop: Rhino cannot `forEach` the `dimensionFilter` field; use the getter and an iterator) in its own branch as a separate harness-fix commit, since only E1 has deposits to prove it with.
 
@@ -59,6 +61,10 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 - None open. (The app refuses to start sessions from automated turns; the owner started E1 to E3 from cards on 2026-12-07.)
 
+## Final verification plan
+
+After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (see the baseline decision) (pre-lane main, so all three systems together are compared with the pack before them; lane dumps were booted separately, so this catches interactions), then one boot per pack mode with clean logs, then the report to the owner.
+
 ## Notes for the owner at the end
 
 - Optional harness polish (non-blocking, from the E0.2 review): print "all checks ran: stopped after <check>" at the three early returns; assert no warning in the numeric-color self-test; check exit codes in the self-test; delete `report.txt` before the `--baseline` guards in `run.sh`; pin `--checks-only` to the tree that produced the dumps. Note in `foundation.md` that `--selftest` needs dumps from a clean `main` boot (on a lane's dumps its check 3 cases go BAD from the same `fork_ids.txt` mismatch).
@@ -70,6 +76,8 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Log
 
+- 2026-12-08: E3 merged as c1b3b324 (second gate PASS at 93e98b47; reshoot at 46819620 checked by coordinator: no dark flecks in 4x zooms, idle ember disc and cage visible; eslint clean). E1 told to merge main.
+- 2026-12-08: E2 merged as 90f01112 (checks-only rerun on 8ec53928 dumps: all PASS except the 6 accepted plunger recipes; 0 KubeJS errors in 9 boots).
 - 2026-12-08: E0.2 gate PASS; merged as 8ec53928; lanes told to merge main.
 - 2026-12-07: E0.1 gate PASS; merged as 0eed3309; lanes told to merge main.
 - 2026-12-07: Owner started E1, E2, E3.

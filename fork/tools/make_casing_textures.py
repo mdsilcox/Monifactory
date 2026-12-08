@@ -16,7 +16,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageChops, ImageOps
 
 # style -> GT texture (under assets/gtceu/textures/block/casings/)
 STYLES = {
@@ -58,6 +58,23 @@ def main(jar_path: str, repo: str) -> None:
             cid, style, rgb = e["id"], e["style"], int(e["rgb"], 16)
             if style not in STYLES:
                 sys.exit(f"{cid}: unknown style {style} (use one of {', '.join(STYLES)})")
+            if e.get("animated"):
+                # Opt-in: a material whose look is an animated texture (infinity) instead of a color. Each frame of
+                # that texture (a repo path; its .mcmeta is copied) gets the casing's detail; no connected texture.
+                detail = gray_base(Image.open(io.BytesIO(jar.read(
+                    f"assets/gtceu/textures/block/casings/{STYLES[style]}.png")))).convert("L")
+                detail = Image.merge("RGBA", [detail.point(lambda p: 110 + p * 6 // 10)] * 3 + [detail.point(lambda p: 255)])
+                anim = Image.open(root / e["animated"]).convert("RGBA")
+                w = anim.width
+                frames = [ImageChops.multiply(anim.crop((0, i, w, i + w)), detail.resize((w, w))) for i in range(0, anim.height, w)]
+                sheet = Image.new("RGBA", (w, w * len(frames)))
+                for i, f in enumerate(frames):
+                    sheet.paste(f, (0, i * w))
+                sheet.save(out_dir / f"{cid}.png")
+                (out_dir / f"{cid}_ctm.png").unlink(missing_ok=True)
+                (out_dir / f"{cid}.png.mcmeta").write_text((root / (e["animated"] + ".mcmeta")).read_text(), newline="\n")
+                print(f"{cid}: {style} over {e['animated']}, {e['material']}")
+                continue
             for suffix in ("", "_ctm"):
                 name = f"assets/gtceu/textures/block/casings/{STYLES[style]}{suffix}.png"
                 tint(gray_base(Image.open(io.BytesIO(jar.read(name)))), rgb).save(out_dir / f"{cid}{suffix}.png")

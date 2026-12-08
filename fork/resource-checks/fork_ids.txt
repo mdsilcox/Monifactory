@@ -4,6 +4,10 @@
 forkres
 # Void miner (E1): its casings, glass, trim and drill head (kubejs:void_...) and its controllers (gtceu:void_miner_mk1..4)
 ^(kubejs|gtceu):void_
+# Star lifter (E3): machines, casings, glass, containment fluid and stellar plasmas
+^gtceu:star_lifter
+^kubejs:star_lifter_
+^kubejs:stellar_
 ^gtceu:(.*_)?zenithium(_.*)?$
 ^kubejs:space_elevator_
 ^gtceu:space_elevator

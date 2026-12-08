@@ -1,0 +1,160 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "star_lifter"
+	group: "18F0ED1F9A002C08"
+	icon: "gtceu:star_lifter"
+	id: "D89DB6CE1C505B80"
+	order_index: 10
+	quest_links: [ ]
+	quests: [
+		{
+			id: "084B218EEFCE4D06"
+			invisible: true
+			tasks: [{
+				id: "7E742147B8CDDC3B"
+				stage: "doForkResources"
+				type: "gamestage"
+			}]
+			x: -6.0d
+			y: -3.0d
+		}
+		{
+			dependencies: ["084B218EEFCE4D06"]
+			description: [
+				"An optional endgame source of bulk elements: lift plasma straight off a star."
+				""
+				"The &3Star Lifter&r holds a miniature star in a gyroscope of containment rings and draws plasma off it into &5Omnic Matrix Coil&r nodes. It only forms in &6Mercury orbit&r, so you'll need a Tier 3 rocket and a space station up there."
+				""
+				"Check its multiblock preview in EMI: a round base of &8Activated Netherite Stellar Casing&r with the hatches, an equatorial ring with four coil nodes on frame struts, and a glass meridian ring over the top. Everything else around it is yours to decorate."
+			]
+			hide_until_deps_visible: true
+			icon: "gtceu:star_lifter"
+			id: "716819C2DD68E87A"
+			shape: "hexagon"
+			size: 2.0d
+			subtitle: "Mercury orbit, endgame, optional"
+			tasks: [{
+				id: "745C8FAC07DB9F9F"
+				item: "gtceu:star_lifter"
+				type: "item"
+			}]
+			title: "The Star Lifter"
+			x: -3.0d
+			y: -3.0d
+		}
+		{
+			dependencies: ["716819C2DD68E87A"]
+			description: [
+				"The star has to be held, not just fed. &bStellar Containment Fluid&r is mixed from Liquid Helium, Gelid Cryotheum and Cryolobus at UHV."
+				""
+				"Every run burns a little; deeper layers burn more. If the controller says it is out of inputs, check this first."
+			]
+			hide_until_deps_visible: true
+			id: "324D5DE276AD29E2"
+			tasks: [{
+				amount: 1000L
+				fluid: "kubejs:stellar_containment_fluid"
+				id: "6E9336B69FAD6636"
+				type: "fluid"
+			}]
+			title: "Containment"
+			x: -3.0d
+			y: -0.5d
+		}
+		{
+			dependencies: [
+				"716819C2DD68E87A"
+				"324D5DE276AD29E2"
+			]
+			description: [
+				"A &aProgrammed Circuit&r in an input bus picks how deep the lifter reaches:"
+				""
+				"&e1: Photospheric&r. Hydrogen, Helium and Helium-3."
+				"&62: Radiative&r. Carbon, Nitrogen, Oxygen, Neon, Magnesium and Silicon."
+				"&93: Core&r. Iron, Nickel, Platinum Group Sludge, Gold, Uranium and a little Neutronium (Mk II only)."
+				""
+				"Watch the star while it runs: its color and the plasma streams change with the depth."
+			]
+			hide_until_deps_visible: true
+			id: "06443A4C033A7D19"
+			tasks: [{
+				amount: 1000L
+				fluid: "kubejs:stellar_plasma_shallow"
+				id: "05D8AD05733299E1"
+				type: "fluid"
+			}]
+			title: "Skimming the Photosphere"
+			x: 0.0d
+			y: -3.0d
+		}
+		{
+			dependencies: ["06443A4C033A7D19"]
+			description: [
+				"Stellar plasma is useless until it is separated. Run 1000 mB of any stellar plasma through a &3Centrifuge&r at UHV to split it into its elements."
+			]
+			hide_until_deps_visible: true
+			id: "5881345CB2F82E6E"
+			tasks: [{
+				id: "2330F9D647F22F8B"
+				type: "checkmark"
+			}]
+			title: "Stellar Separation"
+			x: 0.0d
+			y: -0.5d
+		}
+		{
+			dependencies: ["06443A4C033A7D19"]
+			hide_until_deps_visible: true
+			id: "94A80ED3E7493A09"
+			tasks: [{
+				amount: 1000L
+				fluid: "kubejs:stellar_plasma_middle"
+				id: "F96377D7979EA9E3"
+				type: "fluid"
+			}]
+			title: "Into the Radiative Zone"
+			x: 3.0d
+			y: -3.0d
+		}
+		{
+			dependencies: ["94A80ED3E7493A09"]
+			description: [
+				"The core is too deep for the Mk I. The &3Star Lifter Mk II&r is a bigger gyroscope of &fInfinity Stellar Casing&r with two meridian rings, eight equatorial coil nodes and a polar node, and it runs more parallels."
+				""
+				"It needs UEV power, and like the Mk I it only forms in Mercury orbit."
+			]
+			hide_until_deps_visible: true
+			icon: "gtceu:star_lifter_mk2"
+			id: "12154A995BFAB6B7"
+			shape: "hexagon"
+			size: 1.5d
+			tasks: [{
+				id: "992D5EB9C11B728D"
+				item: "gtceu:star_lifter_mk2"
+				type: "item"
+			}]
+			title: "Star Lifter Mk II"
+			x: 6.0d
+			y: -3.0d
+		}
+		{
+			dependencies: ["12154A995BFAB6B7"]
+			description: [
+				"Core plasma carries the heavy elements. Only a little of it is Neutronium, so this won't replace your fusion reactors."
+			]
+			hide_until_deps_visible: true
+			id: "FF9675DAAC91E0C3"
+			tasks: [{
+				amount: 1000L
+				fluid: "kubejs:stellar_plasma_deep"
+				id: "ED942EB393C8BC0B"
+				type: "fluid"
+			}]
+			title: "Core Tap"
+			x: 6.0d
+			y: -0.5d
+		}
+	]
+	title: "The Star Lifter"
+}
