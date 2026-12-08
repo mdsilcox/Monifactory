@@ -12,7 +12,6 @@ import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.client.renderer.machine.DynamicRenderType;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 
@@ -71,7 +70,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private static final int GRANULES = 96;
     /** The dormant look's colors: the banked star's face and limb, its halo, the held fields, the coil nodes. */
     private static final int EMBER_CORE = 0x8A3410, EMBER_LIMB = 0x220803, EMBER_HALO = 0xB8471C;
-    private static final int HELD_FIELD = 0x4A6C8C, IDLE_NODE = 0x9A5A2E;
+    private static final int HELD_FIELD = 0x5E8FBF, IDLE_NODE = 0xC0703A;
 
     /** Unit sphere vertices (x, y, z per vertex, 4 per quad) by resolution, built once. Render thread only. */
     private static final Map<Long, float[]> SPHERES = new HashMap<>();
@@ -109,8 +108,11 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private final float[] cells = new float[GRANULES / 2 * CELL_FLOATS];
     /** This frame's cells, spun and culled to those on the face (x y z, edge cosine, strength), reused. */
     private final float[] liveCells = new float[GRANULES / 2 * 5];
-    /** Per machine: 0 idle to 1 running, for the cross-fade between the dormant and live looks. */
-    private final Map<MetaMachine, float[]> runs = new WeakHashMap<>();
+    /**
+     * Per machine: 0 idle to 1 running, for the cross-fade between the dormant and live looks, and the game time
+     * (ticks plus partial tick) it was last stepped at.
+     */
+    private final Map<MetaMachine, double[]> runs = new WeakHashMap<>();
 
     public StarLifterRender(int tier, Vector3f anchor, float ringRadius) {
         this.tier = tier;
@@ -208,11 +210,16 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         MetaMachine machine = ctx.machine();
         boolean lifting = machine instanceof IRecipeLogicMachine rlm && rlm.getRecipeLogic().isWorking();
         // First sight (joining, a chunk loading): start in the machine's current state, not cross-fading into it.
-        float[] run = runs.computeIfAbsent(machine, m -> new float[] { lifting ? 1 : 0 });
-        run[0] = StarLifterIdle.step(run[0], lifting, Minecraft.getInstance().getDeltaFrameTime(), fadeTicks());
+        // The blend steps by game time since it was last drawn, not by frames drawn: a lifter that switched while
+        // out of sight shows its new state at once instead of replaying the fade.
+        double now = ctx.gameTime() + (double) ctx.partialTick();
+        double[] blend = runs.computeIfAbsent(machine, m -> new double[] { lifting ? 1 : 0, now });
+        float run = StarLifterIdle.step((float) blend[0], lifting, StarLifterIdle.elapsed(blend[1], now), fadeTicks());
+        blend[0] = run;
+        blend[1] = now;
 
-        float dormant = StarLifterIdle.dormant(run[0]) * ctx.fade();
-        float active = StarLifterIdle.active(run[0]) * ctx.fade();
+        float dormant = StarLifterIdle.dormant(run) * ctx.fade();
+        float active = StarLifterIdle.active(run) * ctx.fade();
         if (dormant > 0.002f) drawDormant(ctx, dormant);
         if (active > 0.002f) drawLive(withFade(ctx, active));
     }
@@ -224,10 +231,10 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     }
 
     /**
-     * Idle: the star banked down to a dark ember with a faint halo, the containment bands holding a low glow and
-     * the coil nodes dimly lit. Static on purpose: nothing turns or pulses while the lifter stands idle. Kept cheap
-     * (a flat limb-darkened disc for the ember, a few glows and coarse rings): it is what a base full of idle
-     * lifters draws.
+     * Idle: the star banked down to a dark ember with a faint halo, held in a cage of steady containment bands with
+     * the coil nodes lit, so the lifter reads as held rather than off. Static on purpose: nothing turns or pulses
+     * while the lifter stands idle. Kept cheap (a flat limb-darkened disc for the ember, a few glows and coarse
+     * rings): it is what a base full of idle lifters draws.
      */
     private void drawDormant(RenderContext ctx, float alpha) {
         float s = starRadius() * 0.62f;
@@ -241,17 +248,17 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
         float band = ringRadius - 0.6f;
         int ringSeg = ctx.byLod(48, 32, 20);
-        RenderKit.ring(ctx, glow, new Quaternionf(), band, 0.3f, HELD_FIELD, 0.16f * alpha, ringSeg);
-        RenderKit.ring(ctx, glow, new Quaternionf().rotateX(Mth.HALF_PI), band, 0.3f, HELD_FIELD, 0.12f * alpha,
+        RenderKit.ring(ctx, glow, new Quaternionf(), band, 0.3f, HELD_FIELD, 0.34f * alpha, ringSeg);
+        RenderKit.ring(ctx, glow, new Quaternionf().rotateX(Mth.HALF_PI), band, 0.3f, HELD_FIELD, 0.26f * alpha,
                 ringSeg);
         if (tier >= 2) {
             RenderKit.ring(ctx, glow, new Quaternionf().rotateZ(Mth.HALF_PI), band, 0.3f, HELD_FIELD,
-                    0.12f * alpha, ringSeg);
+                    0.26f * alpha, ringSeg);
         }
 
         float end = ringRadius - 0.55f;
         for (Vector3f d : nodes) {
-            RenderKit.glow(ctx, glow, d.x * end, d.y * end, d.z * end, 0.55f, IDLE_NODE, 0.3f * alpha, 8);
+            RenderKit.glow(ctx, glow, d.x * end, d.y * end, d.z * end, 0.75f, IDLE_NODE, 0.55f * alpha, 8);
         }
     }
 

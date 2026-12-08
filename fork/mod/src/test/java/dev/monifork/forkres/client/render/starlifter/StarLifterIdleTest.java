@@ -42,4 +42,20 @@ class StarLifterIdleTest {
         assertEquals(0f, run, 1e-5f);
         assertEquals(0f, StarLifterIdle.step(run, false, 5, FADE_TICKS), 1e-6f, "stays clamped at 0");
     }
+
+    @Test
+    void aLifterThatSwitchedOutOfSightShowsItsNewStateAtOnce() {
+        // Last drawn at tick 1000 while idle, seen again at tick 1200 while running: game time, not frames drawn,
+        // moves the blend, so it does not replay the fade on sight.
+        float dt = StarLifterIdle.elapsed(1000.25, 1200.5);
+        assertEquals(1f, StarLifterIdle.step(0, true, dt, FADE_TICKS), 1e-6f);
+        assertEquals(0f, StarLifterIdle.step(1, false, dt, FADE_TICKS), 1e-6f);
+    }
+
+    @Test
+    void theBlendFollowsGameTimeBetweenFrames() {
+        assertEquals(0.5f, StarLifterIdle.elapsed(100.0, 100.5), 1e-6f);
+        assertEquals(0f, StarLifterIdle.elapsed(100.5, 100.5), 1e-6f);
+        assertEquals(0f, StarLifterIdle.elapsed(500.0, 20.0), 1e-6f, "time going backwards never moves it");
+    }
 }

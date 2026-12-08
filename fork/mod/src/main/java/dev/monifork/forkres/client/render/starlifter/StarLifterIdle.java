@@ -14,6 +14,14 @@ final class StarLifterIdle {
         return Math.max(0, Math.min(1, next));
     }
 
+    /**
+     * Ticks of game time between two moments (whole ticks plus the partial tick), never negative. The blend steps by
+     * this rather than by frames drawn, so a lifter that switched while out of sight shows its new state at once.
+     */
+    static float elapsed(double lastAt, double nowAt) {
+        return (float) Math.max(0, nowAt - lastAt);
+    }
+
     /** How strongly the dormant star shows. */
     static float dormant(float run) {
         return 1 - run;
