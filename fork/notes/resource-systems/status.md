@@ -21,7 +21,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | free | |
+| Minecraft client (this PC) | E1: gate 1 proof (fresh `--serve`, client), then `--baseline 8ec53928` harness | 2026-12-08 |
 | `ssh dev` | free | |
 
 Queue for the slot: empty.
