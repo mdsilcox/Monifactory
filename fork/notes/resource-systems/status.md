@@ -26,8 +26,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 ## Decisions (coordinator, within the spec)
 
 - 2026-12-07: Coordinator session id is `local_e819504a-b3fd-4cd3-96e2-2d876742eb07` (the E1 to E3 briefs named its parent by mistake; corrected by message). Executors send everything there.
-- 2026-12-07: E2 tether material approved: GT material Zenithium (`gtceu:zenithium`) in `space_elevator/materials.js`, registered unconditionally, recipes flag-gated, decomposition off, no edits to existing materials; trinium and osmium as casings; planetary sample stones and sands checked with `tiers.py`. Proposal: `side-session-notesocal_e819504a-...e2-tether-material-proposal.md`.
-
+- 2026-12-07: E2 tether material approved: GT material Zenithium (`gtceu:zenithium`) in `space_elevator/materials.js`, registered unconditionally, recipes flag-gated, decomposition off, no edits to existing materials; trinium and osmium as casings; planetary sample stones and sands checked with `tiers.py`. Proposal: `side-session-notes\local_e819504a-...\e2-tether-material-proposal.md`.
 - 2026-12-07: Lanes merge only after E0.1's baseline mode is on `main`, and submit with its output. Reason: the E0 gate found that checks 1, 2, 3 and 5 compare flag off vs on on one branch, so anything registered at startup (new GT materials and their generated recipes, flags on existing materials, recycling changes) lands in both dumps and is never caught.
 - 2026-12-07: E0 approved and merged (merge commit, remote branch deleted).
 - 2026-12-07: Executors write evidence where their own sandbox puts it (E0's went to `side-session-notes\local_e819504a-...`), so every submission must give absolute paths.
