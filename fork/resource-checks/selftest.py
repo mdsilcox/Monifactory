@@ -6,6 +6,10 @@ Each case doctors a copy of the real dumps (a changed recipe, a new recipe or de
 checks.py on it. A case names the check it is about and whether that check must pass or fail: the bad changes must
 fail, and the harmless ones (boot noise, a legitimate new recipe or deposit) must pass. Prints one line per case,
 "ok" or "BAD", and exits 1 if any case is BAD. run.sh runs it in Docker with --selftest.
+
+Baseline cases run checks.py --baseline, with an untouched copy of the flag-off dumps standing in for the ref's
+boot, and edit both of the branch's dumps alike: that is what a startup registration (a new material, a changed
+material flag, an ungated fluid vein) looks like, and why plain off against on cannot see it.
 """
 import copy
 import json
@@ -20,6 +24,7 @@ CHECKS = repo / "fork" / "resource-checks" / "checks.py"
 src = out / "normal"
 on_recipes = json.loads((src / "on" / "recipe_dump.json").read_text(encoding="utf-8"))
 on_world = json.loads((src / "on" / "world_dump.json").read_text(encoding="utf-8"))
+off_recipes = json.loads((src / "off" / "recipe_dump.json").read_text(encoding="utf-8"))
 off_world = json.loads((src / "off" / "world_dump.json").read_text(encoding="utf-8"))
 recs = on_recipes["recipes"]
 plain = next(k for k, r in recs.items() if r["json"].get("type") == "gtceu:assembler")
@@ -34,12 +39,18 @@ if not model.exists():
 with open(model, "rb") as f:
     first = pickle.load(f)["first"]
 late = sorted(k[2:] for k, v in first.items() if k.startswith("i:gtceu:") and v is not None and v >= 5)[0]
+# For the planet stone cases: an item first made at ZPM or later, and one first made at exactly IV (when the tier 2
+# and 3 rockets, and so Mars, are first reached).
+very_late = sorted(k[2:] for k, v in first.items() if k.startswith("i:gtceu:") and v is not None and v >= 7)[0]
+at_iv = sorted(k[2:] for k, v in first.items() if k.startswith("i:gtceu:") and v == 5)[0]
 
 
-def gt_recipe(rid, outputs_item, outputs_fluid=(), eu=8):
-    """A minimal GT recipe with no inputs: its outputs come from nothing, at the given EU/t."""
+def gt_recipe(rid, outputs_item, outputs_fluid=(), eu=8, inputs_item=()):
+    """A minimal GT recipe at the given EU/t: its outputs come from nothing, or from the given input items."""
     return {"id": rid, "type": "gtceu:assembler", "json": {
         "type": "gtceu:assembler", "duration": 20,
+        "inputs": {"item": [{"content": {"type": "gtceu:sized", "count": 1, "ingredient": {"item": i}}}
+                            for i in inputs_item]},
         "outputs": {"item": [{"content": {"type": "gtceu:sized", "count": 1, "ingredient": {"item": i}}}
                              for i in outputs_item],
                     "fluid": [{"content": {"amount": 1000, "value": [{"fluid": f}]}} for f in outputs_fluid]},
@@ -124,7 +135,52 @@ def deposit_flag_off(c):
     c["on"]["deposits"].append(deposit("kubejs:selftest_iron", "hv", ["minecraft:raw_iron"]))
 
 
-# name: (edit, check name as checks.py prints it, expected result)
+def mars_stone_to(item):
+    # Planet stones are seeded as world items behind their planet's rocket (tiers.py). Before that seed they were
+    # never reached, so a recipe built on them never ran in the model and check 2 passed on it vacuously.
+    def edit(c):
+        rid = "kubejs:fork_resources/selftest/from_mars_stone"
+        c["recipes"]["recipes"][rid] = gt_recipe(rid, [item], inputs_item=["ad_astra:mars_stone"])
+    return edit
+
+
+def fluid_vein_yield(c):
+    c["on"]["fluidVeins"][0]["maximumYield"] += 1
+
+
+def infinite_fluids_flipped(c):
+    cfg = c["on"]["config"]
+    cfg["infiniteBedrockOresFluids"] = not cfg["infiniteBedrockOresFluids"]
+
+
+# Baseline cases: the same edit to both of the branch's dumps, as a startup registration would make it.
+def both(fn):
+    def edit(c):
+        fn(c["recipes"]["recipes"], c["on"])
+        fn(c["off_recipes"]["recipes"], c["off"])
+    return edit
+
+
+def _change_existing(recipes, world):
+    recipes[plain]["json"]["duration"] = recipes[plain]["json"].get("duration", 0) + 1
+
+
+def _remove_existing(recipes, world):
+    del recipes[plain]
+
+
+def _new_material_recipe(recipes, world):
+    # A recipe a new material would generate, with an output reachable before (a copy of a real one, new id).
+    new_id = "gtceu:macerator/macerate_selftest_material"
+    recipes[new_id] = dict(copy.deepcopy(recipes["gtceu:cutter/oak_slab"]), id=new_id)
+
+
+def _ungated_fluid_vein(recipes, world):
+    v = dict(copy.deepcopy(world["fluidVeins"][0]), id="kubejs:selftest_fluid_vein")
+    world["fluidVeins"].append(v)
+
+
+# name: (edit, check name as checks.py prints it, expected result[, "baseline"])
 CASES = {
     "untouched": (None, "1 nothing changed", "PASS"),
     "untouched, check 3": (None, "3 never the only source", "PASS"),
@@ -143,23 +199,47 @@ CASES = {
     "output with no other producer": (unobtainable_output, "3 never the only source", "FAIL"),
     "fork's own new item": (fork_own_output, "3 never the only source", "PASS"),
     "dragon egg output, check 4": (forbidden_output, "4 no progression items", "FAIL"),
+    # Not vacuous: Mars stone is reached (at IV, with the rockets), so a ULV recipe from it to a ZPM item fails.
+    f"Mars stone to a ZPM+ item ({very_late}) at ULV": (mars_stone_to(very_late), "2 never earlier", "FAIL"),
+    # Gated: Mars stone is not free at ULV, so the same recipe to an item first made at IV passes.
+    f"Mars stone to an IV item ({at_iv}) at ULV": (mars_stone_to(at_iv), "2 never earlier", "PASS"),
+    "fluid vein yield changed": (fluid_vein_yield, "5 bedrock fluids unchanged", "FAIL"),
+    "infiniteBedrockOresFluids flipped": (infinite_fluids_flipped, "5 bedrock fluids unchanged", "FAIL"),
+    "untouched, check 5": (None, "5 bedrock fluids unchanged", "PASS"),
+    # The blind spot: a change in both of the branch's boots. Off against on passes; the baseline fails.
+    "existing recipe changed in both boots, off vs on": (both(_change_existing), "1 nothing changed", "PASS"),
+    "baseline: untouched": (None, "1 nothing changed", "PASS", "baseline"),
+    "baseline: existing recipe changed in both boots": (both(_change_existing), "1 nothing changed", "FAIL", "baseline"),
+    "baseline: existing recipe removed in both boots": (both(_remove_existing), "1 nothing changed", "FAIL", "baseline"),
+    "baseline: new material's recipe in both boots, check 1": (both(_new_material_recipe), "1 nothing changed", "PASS", "baseline"),
+    "baseline: new material's recipe in both boots, check 3": (both(_new_material_recipe), "3 never the only source", "PASS", "baseline"),
+    "baseline: ungated fluid vein in both boots": (both(_ungated_fluid_vein), "5 bedrock fluids unchanged", "FAIL", "baseline"),
+    "baseline: branch flag-off changed alone, check 1a": (lambda c: _change_existing(c["off_recipes"]["recipes"], c["off"]),
+                                                         "1a flag off against on", "FAIL", "baseline"),
 }
 
 bad = 0
 t = out / "selftest"
-for name, (fn, check, want) in CASES.items():
+for name, spec in CASES.items():
+    fn, check, want = spec[:3]
+    baseline = len(spec) > 3
     shutil.rmtree(t, ignore_errors=True)
-    shutil.copytree(src, t / "normal", ignore=shutil.ignore_patterns("model.*"))
+    skip = shutil.ignore_patterns("model.*", "on_model", "base")
+    shutil.copytree(src, t / "normal", ignore=skip)
+    if baseline:  # the ref's boot: an untouched copy of the flag-off boot
+        shutil.copytree(src / "off", t / "normal" / "base", ignore=skip)
     (t / "base").mkdir()
     shutil.copy(out / "base" / "normal.gtceu.yaml", t / "base" / "normal.gtceu.yaml")
     if fn:
         case = {"recipes": copy.deepcopy(on_recipes), "on": copy.deepcopy(on_world), "off": copy.deepcopy(off_world),
-                "dir": t / "normal"}
+                "off_recipes": copy.deepcopy(off_recipes), "dir": t / "normal"}
         fn(case)
         (t / "normal" / "on" / "recipe_dump.json").write_text(json.dumps(case["recipes"]), encoding="utf-8")
         (t / "normal" / "on" / "world_dump.json").write_text(json.dumps(case["on"]), encoding="utf-8")
         (t / "normal" / "off" / "world_dump.json").write_text(json.dumps(case["off"]), encoding="utf-8")
-    r = subprocess.run([sys.executable, str(CHECKS), str(t), "normal"], capture_output=True, text=True)
+        (t / "normal" / "off" / "recipe_dump.json").write_text(json.dumps(case["off_recipes"]), encoding="utf-8")
+    cmd = [sys.executable, str(CHECKS), str(t)] + (["--baseline", "main"] if baseline else []) + ["normal"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
     lines = r.stdout.splitlines()
     line = next((l for l in lines if f"] {check}:" in l), None)
     got = "PASS" if line and "[PASS]" in line else "FAIL" if line else "MISSING"

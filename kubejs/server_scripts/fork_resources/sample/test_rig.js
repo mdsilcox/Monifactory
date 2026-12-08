@@ -14,7 +14,7 @@ if (global.forkResDev) {
             .itemInputs("minecraft:sand")
             .itemOutputs("gtceu:emerald_dust", "gtceu:sapphire_dust", "gtceu:ruby_dust")
             .duration(200);
-        // Colors from recipe data instead of the outputs (RecipeColors.DATA_KEY): flint is grey, so magenta, cyan
+        // Colors from recipe data instead of the outputs (RecipeColors.DATA_KEY): flint is gray, so magenta, cyan
         // and yellow in the vortex prove the data path. A void miner sets the chunk's ore colors the same way.
         event.recipes.gtceu.forkres_test_rig("kubejs:fork_resources/sample/data_colors")
             .itemInputs("minecraft:gravel")
