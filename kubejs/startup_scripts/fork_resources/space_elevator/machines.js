@@ -54,24 +54,32 @@ global.forkresElevatorMaxParallel = (machine, recipe) => {
  * runs as many parallels as the modules allow and the inputs can feed. Placed before the overclock modifier.
  */
 global.forkresElevatorModifier = (machine, recipe) => {
+    // Declared up front: Rhino rejects a let or const declared inside try in a callback it runs many times.
+    let dimension, parallels;
     if (!(machine instanceof SEMultiblockController) || !machine.isFormed()) return SEModifierFunction.IDENTITY;
-    // The base station belongs on the ground: it forms anywhere, but runs only in the Overworld.
-    if (String(machine.getLevel().dimension().location()) != "minecraft:overworld") {
-        return SEModifierFunction.cancel(Text.translatable("forkres.space_elevator.needs_overworld"));
+    // A script error here would crash the server from the machine's tick, so it refuses the recipe instead.
+    try {
+        // The base station belongs on the ground: it forms anywhere, but runs only in the Overworld.
+        // KubeJS exposes the level's dimension as a property (it shadows Level.dimension()), so read that.
+        dimension = String(machine.getLevel().dimension);
+        if (dimension != "minecraft:overworld" && !dimension.endsWith("/ minecraft:overworld]")) {
+            return SEModifierFunction.cancel(Text.translatable("forkres.space_elevator.needs_overworld"));
+        }
+        if (recipe.data.getInt("forkres_min_tier") > global.forkresElevatorTier(machine)) {
+            return SEModifierFunction.cancel(Text.translatable("forkres.space_elevator.needs_mk2"));
+        }
+        parallels = SEParallelLogic.getParallelAmount(machine, recipe,
+            global.forkresElevatorMaxParallel(machine, recipe));
+        if (parallels <= 1) return SEModifierFunction.IDENTITY;
+        return SEModifierFunction.builder()
+            .modifyAllContents(SEContentModifier.multiplier(parallels))
+            .eutMultiplier(parallels)
+            .parallels(parallels)
+            .build();
+    } catch (e) {
+        console.error(`Space elevator recipe modifier failed, recipe refused: ${e}`);
+        return SEModifierFunction.cancel(Text.of("Space elevator script error, see the KubeJS log"));
     }
-    const tier = global.forkresElevatorTier(machine);
-    const minTier = recipe.data.getInt("forkres_min_tier");
-    if (minTier > tier) {
-        return SEModifierFunction.cancel(Text.translatable("forkres.space_elevator.needs_mk2"));
-    }
-    const parallels = SEParallelLogic.getParallelAmount(machine, recipe,
-        global.forkresElevatorMaxParallel(machine, recipe));
-    if (parallels <= 1) return SEModifierFunction.IDENTITY;
-    return SEModifierFunction.builder()
-        .modifyAllContents(SEContentModifier.multiplier(parallels))
-        .eutMultiplier(parallels)
-        .parallels(parallels)
-        .build();
 };
 
 GTCEuStartupEvents.registry("gtceu:recipe_type", event => {
