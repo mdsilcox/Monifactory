@@ -87,17 +87,9 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
         return FALLBACK;
     }
 
-    /**
-     * How far through a looping animation of the given period, in ticks, the render is: 0 to 1. Every animation
-     * reads time through here, so moving to the base class's exact phase helper is a one-line change.
-     */
-    private static float phase(RenderContext ctx, int periodTicks) {
-        return (ctx.time() % periodTicks) / periodTicks;
-    }
-
-    /** {@link #phase} as an angle, 0 to two pi: one full turn per period. */
+    /** One full turn, 0 to two pi, per period in ticks: an angle from the exact {@link RenderContext#phase}. */
     private static float spin(RenderContext ctx, int periodTicks) {
-        return phase(ctx, periodTicks) * Mth.TWO_PI;
+        return ctx.phase(periodTicks) * Mth.TWO_PI;
     }
 
     /** The cap block's underside, in local space. */
@@ -166,7 +158,7 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
         if (ctx.lod() < 2) {
             int motes = ctx.byLod(10, 4, 0) * (mk + 1) + 6;
             for (int i = 0; i < motes; i++) {
-                float rise = (phase(ctx, 150 - 16 * mk) + i * 0.6180339f) % 1f;
+                float rise = (ctx.phase(150 - 16 * mk) + i * 0.6180339f) % 1f;
                 float y = Mth.lerp(rise, rift + 0.2f, cap - 0.2f);
                 float inChamber = Mth.clamp((deck - y) / (deck - rift), 0, 1);
                 float r = Mth.lerp(inChamber, hollow * 0.55f, rr * (0.35f + 0.5f * ((i * 0.37f) % 1f)));
@@ -177,7 +169,7 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
             }
             // Energy pulses climbing the shaft, one more per Mk.
             for (int i = 0; i <= mk; i++) {
-                float rise = (phase(ctx, 50) + i / (float) (mk + 1)) % 1f;
+                float rise = (ctx.phase(50) + i / (float) (mk + 1)) % 1f;
                 float y = Mth.lerp(rise, deck + 0.5f, cap - 0.1f);
                 translateRing(ctx, vc, y, Math.max(0.3f, hollow * 0.9f), ctx.color(i + 1),
                         Mth.sin(rise * Mth.PI) * 0.6f * fade);
