@@ -3,6 +3,11 @@
  * Space elevator rates: every number that sets how fast or how costly it is. Tuned in play (spec rule 7);
  * /reload picks up a change. recipes.js builds the recipes from these, and the recipe modifier
  * (startup_scripts/fork_resources/space_elevator/machines.js) reads the parallels from global.forkresElevatorRates.
+ *
+ * The tooltips (kubejs/assets/forkres_space_elevator/lang/en_us.json) and the quest chapter quote the parallels
+ * per module and per tier, and the circuit numbers: update them with these.
+ *
+ * Parallels also need the power: each one multiplies the recipe's EU/t, so 8 Mk I freight parallels draw 8 LuV amps.
  */
 global.forkresElevatorRates = {
     /** Parallels each module item in the input bus adds to its own recipe set. */

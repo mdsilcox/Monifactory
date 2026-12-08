@@ -136,6 +136,9 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
         event.create(spec.id, "multiblock")
             .langValue(spec.name)
             .rotationState(RotationState.NON_Y_AXIS)
+            // The tether always points up: no tipping the controller over with a wrench.
+            .allowExtendedFacing(false)
+            .allowFlip(false)
             .recipeTypes("space_elevator")
             .recipeModifiers([
                 (machine, recipe) => global.forkresElevatorModifier(machine, recipe),

@@ -101,6 +101,16 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         return machine instanceof IMultiController controller && controller.isFormed();
     }
 
+    /**
+     * Draw even when the controller's own chunk section is off screen, like a beacon: otherwise the tether vanishes
+     * as soon as you look up along it. Formation and distance are still checked by shouldRender, and the frustum
+     * check still uses the tall box below.
+     */
+    @Override
+    public boolean shouldRenderOffScreen(IMachineFeature machine) {
+        return true;
+    }
+
     /** A tall box: the station plus the whole tether, so it isn't culled while you look up at it. */
     @Override
     public AABB getRenderBoundingBox(IMachineFeature feature) {
@@ -123,14 +133,17 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         float topLocal = (float) (topWorldY(machine) - anchorWorld(machine).y);
         int module = moduleOf(ctx);
 
+        // All solid geometry first, then all light: fetching a buffer can flush the other one, so never write to
+        // a buffer fetched before the last switch.
         VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
         drawTether(ctx, tint, topLocal);
         drawPods(ctx, tint, run, module);
+        drawWaystationHulls(ctx, tint);
 
         VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
         drawTetherGlow(ctx, glow, topLocal, run);
         drawNavLights(ctx, glow, topLocal);
-        drawWaystations(ctx, tint, glow, run, module);
+        drawWaystations(ctx, glow, run, module);
         drawStationRings(ctx, glow, run, module);
         drawPodLights(ctx, glow, run, module);
     }
@@ -174,7 +187,8 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         Vector3f to = new Vector3f(0, Math.min(topLocal, 260), 0);
         RenderKit.beam(ctx, vc, from, to, tetherHalfWidth() * 2.2f, TETHER_GLOW, TETHER_GLOW, core, 0);
         int pulses = ctx.byLod(10, 6, 3);
-        float speed = 0.15f + 0.6f * run;
+        // A fixed speed: scaling world time by a fading factor would make the pulses jump while it fades.
+        float speed = 0.5f;
         for (int i = 0; i < pulses; i++) {
             float y = COLUMN_TOP + ((t(ctx) * speed + i * 37f) % 220f);
             float a = (0.25f + 0.45f * run) * (1 - y / 240f);
@@ -193,13 +207,23 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         }
     }
 
-    // Waystations: a hub and a ring of light around the tether partway up, a second one higher on Mk II.
-    private void drawWaystations(RenderContext ctx, VertexConsumer tint, VertexConsumer glow, float run, int module) {
+    private static float waystationY(int s) {
+        return 48 + 48 * s;
+    }
+
+    // Waystation hubs: solid boxes on the tether, one on Mk I, two on Mk II.
+    private void drawWaystationHulls(RenderContext ctx, VertexConsumer tint) {
+        for (int s = 0; s < tier; s++) {
+            box(ctx, tint, 0, waystationY(s), 0, 1.1f, 0.6f, 1.1f, POD_HULL, 1);
+        }
+    }
+
+    // Waystation lights: a ring of light around each hub, with spokes.
+    private void drawWaystations(RenderContext ctx, VertexConsumer glow, float run, int module) {
         int ringSeg = ctx.byLod(64, 40, 24);
         for (int s = 0; s < tier; s++) {
-            float y = 48 + 48 * s;
+            float y = waystationY(s);
             float radius = 3.5f + 1.5f * tier - s;
-            box(ctx, tint, 0, y, 0, 1.1f, 0.6f, 1.1f, POD_HULL, 1);
             int color = module < 0 ? TETHER_GLOW : MODULE_COLORS[module];
             Quaternionf spin = new Quaternionf().rotateY(t(ctx) * 0.004f * (s % 2 == 0 ? 1 : -1));
             Matrix4f pose = new Matrix4f(ctx.pose()).translate(0, y, 0);
@@ -224,7 +248,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
             boolean active = i == module || (i == 2 && module >= 0);
             int color = i < MODULE_COLORS.length ? MODULE_COLORS[i] : TETHER_GLOW;
             float level = active ? run : 0;
-            float radius = 1.9f + 0.8f * i;
+            float radius = 2.5f + 0.75f * i; // clears the 3x3 anchor column (corners at 2.12)
             float y = i == 2 ? 3.6f : 0.5f; // Mk II's third ring floats around the collar above the roof
             Quaternionf spin = new Quaternionf().rotateY(t(ctx) * 0.03f * level * (i % 2 == 0 ? 1 : -1));
             Matrix4f pose = new Matrix4f(ctx.pose()).translate(0, y, 0);
