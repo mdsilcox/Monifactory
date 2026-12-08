@@ -58,8 +58,23 @@ const VoidMinerLogic = {
         const entry = data.getOreVeinWorldEntry(cx, cz);
         const vein = entry.getDefinition();
         if (vein == null) return null;
-        const id = String(J.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein));
-        return { def: VoidMinerLogic.deposits[id] || null, yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+        const key = J.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein);
+        // A /reload refills GT's registry with new definitions, but chunks read before it keep the old objects, which
+        // the registry no longer knows. Match those by their dimensions and ores instead.
+        const def = key != null ? VoidMinerLogic.deposits[String(key)] : VoidMinerLogic.bySignature[VoidMinerLogic.signature(vein)];
+        return { def: def || null, yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+    },
+
+    /** VoidMinerLogic.deposits by signature(), for veins the registry no longer knows. */
+    bySignature: {},
+
+    /** A vein's dimensions and weighted ores as one string, for example "minecraft:overworld|goethite:5,hematite:3". */
+    signature: vein => {
+        const dims = [];
+        const ores = [];
+        vein.dimensionFilter().forEach(d => dims.push(String(d.location())));
+        vein.materials().forEach(w => ores.push(`${w.material().getName()}:${w.weight()}`));
+        return `${dims.sort().join(",")}|${ores.join(",")}`;
     },
 
     /** Splits a whole number of ores between weighted materials, largest remainders first, at least 1 each. */
@@ -97,7 +112,9 @@ VoidMiner.DEPOSITS.forEach(d => {
         const material = GTMaterials.get(o[0]);
         return { material: material, weight: o[1], color: material.getMaterialRGB() & 0xFFFFFF };
     });
-    VoidMinerLogic.deposits[`kubejs:${d.id}`] = { id: d.id, mk: d.mk, ores: ores };
+    const entry = { id: d.id, mk: d.mk, ores: ores };
+    VoidMinerLogic.deposits[`kubejs:${d.id}`] = entry;
+    VoidMinerLogic.bySignature[`${d.dim}|${ores.map(o => `${o.material.getName()}:${o.weight}`).join(",")}`] = entry;
 });
 
 const voidMinerModify = (machine, recipe) => {
@@ -111,7 +128,7 @@ const voidMinerModify = (machine, recipe) => {
     const dep = here.def;
     const mk = L.mkOf(machine);
     if (dep.mk > mk) {
-        return L.cancel("forkres.void_miner.fail.needs_mk", [Text.translatable(`forkres.void_miner.deposit.${dep.id}`), VoidMiner.MK[dep.mk].roman]);
+        return L.cancel("forkres.void_miner.fail.needs_mk", [VoidMiner.MK[dep.mk].roman]);
     }
 
     // Power: one amp of the deposit's tier per parallel, so a stronger deposit costs more and more energy hatches
@@ -174,12 +191,15 @@ global.voidMinerDisplay = (machine, lines) => {
     if (here == null || here.def == null) {
         lines.add(Text.translatable("forkres.void_miner.display.no_deposit", [`${pos.getX() >> 4}`, `${pos.getZ() >> 4}`]).red());
         lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint").gray());
+        lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint_mode").gray());
         return;
     }
+    // Short lines: the controller's display panel clips a line's last characters where it wraps.
     const dep = here.def;
     const mk = L.mkOf(machine);
     const name = Text.translatable(`forkres.void_miner.deposit.${dep.id}`).gold();
-    lines.add(Text.translatable("forkres.void_miner.display.deposit", [name, VoidMiner.MK[dep.mk].roman, `${here.chunkX}`, `${here.chunkZ}`]));
+    lines.add(Text.translatable("forkres.void_miner.display.deposit", [name]));
+    lines.add(Text.translatable("forkres.void_miner.display.where", [VoidMiner.MK[dep.mk].roman, `${here.chunkX}`, `${here.chunkZ}`]));
     const sum = dep.ores.reduce((a, o) => a + o.weight, 0);
     dep.ores.forEach(o => {
         lines.add(Text.translatable("forkres.void_miner.display.ore", [o.material.getLocalizedName(), `${Math.round(100 * o.weight / sum)}`])
@@ -187,6 +207,7 @@ global.voidMinerDisplay = (machine, lines) => {
     });
     lines.add(Text.translatable("forkres.void_miner.display.yield", [`${here.yield}`]));
     lines.add(Text.translatable("forkres.void_miner.display.region").gray());
+    lines.add(Text.translatable("forkres.void_miner.display.region_next").gray());
     if (dep.mk > mk) {
         lines.add(Text.translatable("forkres.void_miner.display.needs_mk", [VoidMiner.MK[dep.mk].roman]).red());
     } else {
