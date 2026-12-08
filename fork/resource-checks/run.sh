@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The spec section 8 check harness for the fork's resource systems, as one command. Run it via run.ps1 or Git Bash.
 #
-#   run.sh [--mode normal|hard|expert|all] [--mods <game dir>] [--checks-only]
+#   run.sh [--baseline [<ref>]] [--mode normal|hard|expert|all] [--mods <game dir>] [--checks-only]
 #   run.sh --serve [--mode normal|hard|expert] [--mods <game dir>]
 #   run.sh --selftest
 #
@@ -13,6 +13,9 @@
 # doForkResources off and on, dumps recipes, ore veins, bedrock deposits and fluid veins
 # (zz_forkres_dump.js), then runs checks.py on the dumps (in Docker, Python 3.12). Output and the report go to
 # $FORKRES_HARNESS_DIR/out (default %TEMP%\forkres-harness\out); the exit code is the checks' result.
+# --baseline [<ref>] (ref default main; the command lanes submit with) also boots <ref> as it is, first, and makes
+# it the "before" of the checks: that catches what the branch registers at startup whatever the flag (new
+# materials and their recipes, changed material flags, ungated fluid veins), which both of its own boots share.
 #
 # What it boots is the working tree as a commit would see it (uncommitted edits included, ignored files left out),
 # the server mods from <game dir>/mods (default: the monifactory-fork PolyMC instance, read only) minus client-only
@@ -32,6 +35,7 @@ modes=(normal hard expert)
 checks_only=0
 serve_mode=0
 selftest=0
+baseline=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --mode)
@@ -41,7 +45,9 @@ while [ $# -gt 0 ]; do
         --checks-only) checks_only=1; shift ;;
         --serve) serve_mode=1; shift ;;
         --selftest) selftest=1; shift ;;
-        -h | --help) sed -n '2,21p' "${BASH_SOURCE[0]}"; exit ;;
+        --baseline)
+            if [ $# -ge 2 ] && [[ "$2" != --* ]]; then baseline="$2"; shift 2; else baseline=main; shift; fi ;;
+        -h | --help) sed -n '2,24p' "${BASH_SOURCE[0]}"; exit ;;
         *) echo "Unknown option: $1 (try --help)" >&2; exit 2 ;;
     esac
 done
@@ -51,11 +57,12 @@ OUT="$WORK/out"
 t0=$SECONDS
 log() { printf '[%4ds] %s\n' $((SECONDS - t0)) "$*"; }
 
-stage_server() { # mode flag(on|off|dev): the snapshot, set up as a pack mode switch would, into the volume with a fresh world
-    local mode="$1" flag="$2" mode_dir stage="$WORK/stage"
+stage_server() { # mode flag(on|off|dev|base): a snapshot, set up as a pack mode switch would, into the volume with a fresh world
+    local mode="$1" flag="$2" mode_dir stage="$WORK/stage" snapshot="$WORK/snapshot.tar"
     case "$mode" in hard) mode_dir=hardmode ;; *) mode_dir="$mode" ;; esac
+    [ "$flag" = base ] && snapshot="$WORK/base.tar"   # the baseline ref as it is: its own flag state
     rm -rf "$stage" && mkdir -p "$stage"
-    tar xf "$WORK/snapshot.tar" -C "$stage"
+    tar xf "$snapshot" -C "$stage"
     # What a pack mode switch does: the mode's overrides over config/, and packmode.json.
     cp -r "$stage/config-overrides/$mode_dir/." "$stage/config/"
     printf '{"mode": "%s"}\n' "${mode^}" > "$stage/config/packmode.json"
@@ -137,7 +144,7 @@ serve() { # mode: start a test server with the test pieces on 127.0.0.1:25565, b
     log "serve/$mode: ready. Join 127.0.0.1:25565 (Direct Connection, not localhost); console: docker exec -it $NAME rcon-cli; stop: docker stop $NAME"
 }
 
-boot_and_dump() { # mode flag(on|off)
+boot_and_dump() { # mode flag(on|off|base)
     local mode="$1" flag="$2"
     stage_server "$mode" "$flag"
     log "$mode/$flag: starting the server"
@@ -197,6 +204,12 @@ if [ "$checks_only" = 0 ]; then
     tree="$(GIT_INDEX_FILE="$index" git write-tree)"
     rm -f "$index"
     git archive --format=tar -o "$(win "$WORK/snapshot.tar")" "$tree" -- kubejs config config-overrides defaultconfigs ':(exclude)config/fancymenu'
+    if [ -n "$baseline" ]; then
+        base_commit="$(git rev-parse --verify --quiet "$baseline^{commit}")" ||
+            { echo "--baseline: '$baseline' is not a commit here (fetch it first?)" >&2; exit 2; }
+        git archive --format=tar -o "$(win "$WORK/base.tar")" "$base_commit" -- kubejs config config-overrides defaultconfigs ':(exclude)config/fancymenu'
+        log "baseline: $baseline ($(git log -1 --format='%h %s' "$base_commit"))"
+    fi
 
     if [ "$serve_mode" = 1 ]; then
         [ "${#modes[@]}" = 1 ] || modes=(normal)
@@ -204,22 +217,42 @@ if [ "$checks_only" = 0 ]; then
         exit 0
     fi
     for mode in "${modes[@]}"; do
+        rm -rf "$OUT/$mode/base"   # never compare against a baseline from an earlier run
+        if [ -n "$baseline" ]; then
+            boot_and_dump "$mode" base
+            printf '%s %s\n' "$baseline" "$base_commit" > "$OUT/$mode/base/ref.txt"
+        fi
         boot_and_dump "$mode" off
         boot_and_dump "$mode" on
     done
 fi
 
-# The base for check 5: each mode's gtceu.yaml on main.
+# The base for check 5: each mode's gtceu.yaml on the baseline ref (default main).
 cd "$REPO"
 mkdir -p "$OUT/base"
 for mode in "${modes[@]}"; do
     case "$mode" in hard) mode_dir=hardmode ;; *) mode_dir="$mode" ;; esac
-    git show "main:config-overrides/$mode_dir/gtceu.yaml" > "$OUT/base/$mode.gtceu.yaml"
+    yaml_ref="${baseline:-main}"
+    if [ -n "$baseline" ]; then
+        # The base dumps must come from the ref asked for, at its current commit: refuse a stale or other baseline.
+        [ -f "$OUT/$mode/base/ref.txt" ] ||
+            { echo "--baseline: no baseline dumps for $mode in $OUT (run without --checks-only first)" >&2; exit 2; }
+        read -r booted_ref booted_commit < "$OUT/$mode/base/ref.txt"
+        want_commit="$(git rev-parse --verify --quiet "$baseline^{commit}")" ||
+            { echo "--baseline: '$baseline' is not a commit here (fetch it first?)" >&2; exit 2; }
+        if [ "$booted_commit" != "$want_commit" ]; then
+            echo "--baseline: the $mode baseline dumps were booted from $booted_ref ($booted_commit), but $baseline" \
+                "is now $want_commit; run again without --checks-only" >&2
+            exit 2
+        fi
+        yaml_ref="$booted_commit"
+    fi
+    git show "$yaml_ref:config-overrides/$mode_dir/gtceu.yaml" > "$OUT/base/$mode.gtceu.yaml"
 done
 
 log "running the checks"
 status=0
 docker run --rm -v "$(win "$REPO"):/repo:ro" -v "$(win "$OUT"):/out" python:3.12-slim \
-    python /repo/fork/resource-checks/checks.py /out "${modes[@]}" || status=$?
+    python /repo/fork/resource-checks/checks.py /out ${baseline:+--baseline "$baseline"} "${modes[@]}" || status=$?
 log "report: $OUT/report.txt"
 exit "$status"
