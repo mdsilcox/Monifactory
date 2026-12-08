@@ -124,7 +124,8 @@ public abstract class ForkRender<S extends ForkRender<S>> extends DynamicRender<
         float progress = logic == null || logic.getMaxProgress() <= 0 ? 0 :
                 Mth.clamp((logic.getProgress() + partialTick) / logic.getMaxProgress(), 0, 1);
         var recipe = logic == null ? null : logic.getLastRecipe();
-        float time = machine.getLevel().getGameTime() + partialTick;
+        long gameTime = machine.getLevel().getGameTime();
+        float time = RenderTime.time(gameTime, partialTick);
 
         poseStack.pushPose();
         // The pose stack starts at the controller block's corner.
@@ -133,7 +134,7 @@ public abstract class ForkRender<S extends ForkRender<S>> extends DynamicRender<
         poseStack.last().normal().mul(basis);
         poseStack.translate(a.x, a.y, a.z);
         draw(new RenderContext(machine, poseStack, buffers, time, fade, lod, distance, progress, recipe,
-                RecipeColors.of(recipe, fallbackColors()), right, up, view));
+                RecipeColors.of(recipe, fallbackColors()), right, up, view, gameTime, partialTick));
         poseStack.popPose();
     }
 

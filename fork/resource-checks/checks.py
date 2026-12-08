@@ -1,20 +1,26 @@
 """The spec section 8 checks for the fork's resource systems, run on dumps from a throwaway server.
 
-    python checks.py <out dir> <mode> [<mode> ...]
+    python checks.py <out dir> [--baseline <ref>] <mode> [<mode> ...]
 
 <out dir>/<mode>/{off,on}/ hold recipe_dump.json, vein_dump.json and world_dump.json from zz_forkres_dump.js
-with doForkResources off and on; <out dir>/base/<mode>.gtceu.yaml is the mode's gtceu.yaml on main. run.sh makes
-all of these. Exits 1 if any check fails. Standard library only.
+with doForkResources off and on; with --baseline, <out dir>/<mode>/base/ holds the same from <ref> booted as it is.
+<out dir>/base/<mode>.gtceu.yaml is the mode's gtceu.yaml on <ref> (default main). run.sh makes all of these.
+Exits 1 if any check fails. Standard library only.
+
+"Before" below is <ref> with --baseline (it sees what the branch registers at startup whatever the flag: new
+materials and their generated recipes, changed material flags, ungated fluid veins), else the flag-off boot.
 
 0. Dumps complete: enough recipes, none failed to dump, ore veins present, no dump error, no KubeJS error lines.
-1. Nothing changed: every flag-off recipe exists unchanged with the flag on (ignoring list order and tag aliases;
-   GTM's recycling recipes compared on the recycled item only, see recipe_key). 1b: no deposits with the flag off.
-2. Never earlier: the progression tier model (fork/notes/progression/tools/tiers.py), run with the flag off and on
-   (deposits modeled at their minimum void miner tier): no item's first tier drops.
-3. Never the only source: every output of a new recipe or deposit is reachable with the flag off, unless it is one
-   of the fork's own new items (fork_ids.txt).
+1. Nothing changed: every recipe from before exists unchanged with the flag on (ignoring list order and tag
+   aliases; GTM's recycling recipes compared on the recycled item only, see recipe_key); new recipes may appear.
+   1a (--baseline only): the same from the flag-off boot. 1b: no deposits with the flag off.
+2. Never earlier: the progression tier model (fork/notes/progression/tools/tiers.py), run on before and on the
+   flag-on dump (deposits modeled at their minimum void miner tier): no item's first tier drops.
+3. Never the only source: every output of a new recipe or deposit is reachable before, unless it is one of the
+   fork's own new items (fork_ids.txt).
 4. No progression items: no new recipe or deposit outputs anything matching forbidden.txt.
-5. Bedrock fluids unchanged: fluid vein definitions are equal off and on, and infiniteBedrockOresFluids matches main.
+5. Bedrock fluids unchanged: fluid vein definitions are equal before, off and on, and infiniteBedrockOresFluids in
+   every boot matches <ref>'s gtceu.yaml.
 """
 import json
 import os
@@ -169,18 +175,26 @@ def first_tier_name(t):
     return TIERS[t] if t is not None else "never"
 
 
-def check_mode(out, mode, rep):
+def check_mode(out, mode, rep, baseline=None):
+    """Checks one pack mode. With baseline=None the "before" of checks 1 to 5 is the branch booted with the flag
+    off; with baseline=<ref> it is <ref> booted as it is (out/<mode>/base), which also sees what the branch
+    registers at startup whatever the flag (new materials and their generated recipes, changed material flags,
+    ungated fluid veins): those are in both of the branch's boots, so off against on never shows them."""
     off, on = load(out / mode / "off"), load(out / mode / "on")
+    base = load(out / mode / "base") if baseline else None
+    before, bdir, bname = (base, "base", baseline) if baseline else (off, "off", "the flag off")
     rep.lines.append(f"\n== {mode} (pack mode {on['world_dump']['packMode']}; flag off={off['world_dump']['doForkResources']}, "
-                     f"on={on['world_dump']['doForkResources']})")
+                     f"on={on['world_dump']['doForkResources']}" + (f"; before = {baseline}" if baseline else "") + ")")
     if off["world_dump"]["doForkResources"] or not on["world_dump"]["doForkResources"]:
         rep.check("setup", False, "the off dump must have the flag off and the on dump on")
         return
-    roff, ron = off["recipe_dump"]["recipes"], on["recipe_dump"]["recipes"]
+    rb, roff, ron = before["recipe_dump"]["recipes"], off["recipe_dump"]["recipes"], on["recipe_dump"]["recipes"]
 
     # 0. The dumps are whole: an empty or partial dump would let every check below pass vacuously.
     problems = []
-    for flag, d, recipes in (("off", off, roff), ("on", on, ron)):
+    dumps = ([("base", base)] if baseline else []) + [("off", off), ("on", on)]
+    for flag, d in dumps:
+        recipes = d["recipe_dump"]["recipes"]
         failed = int(float(d["recipe_dump"].get("failed", 0)))
         if len(recipes) < MIN_RECIPES:
             problems.append(f"{flag}: only {len(recipes)} recipes (expected at least {MIN_RECIPES})")
@@ -198,25 +212,39 @@ def check_mode(out, mode, rep):
         elif errors:
             problems.append(f"{flag}: {len(errors)} KubeJS error lines, first: {errors[0][:200]}")
     rep.check("0 dumps complete", not problems,
-              "; ".join(problems) or f"{len(roff)} recipes off, {len(ron)} on, nothing failed to dump; "
-              f"{len(on['vein_dump']['veins'])} ore veins")
+              "; ".join(problems) or ", ".join(f"{len(d['recipe_dump']['recipes'])} recipes {f}" for f, d in dumps)
+              + f", nothing failed to dump; {len(on['vein_dump']['veins'])} ore veins")
     if problems:
         return
 
-    # 1. Nothing changed.
-    missing = sorted(r for r in roff if r not in ron)
-    toff, ton = off["recipe_dump"].get("tags", {}), on["recipe_dump"].get("tags", {})
-    changed = sorted(r for r in roff if r in ron and recipe_key(roff[r], toff) != recipe_key(ron[r], ton))
-    new = sorted(r for r in ron if r not in roff)
-    rep.check("1 nothing changed", not missing and not changed,
-              f"{len(roff)} baseline recipes; {len(missing)} missing, {len(changed)} changed with the flag on; "
-              f"{len(new)} new")
-    recycling = sum(1 for r in roff.values() if str(r["json"].get("category", "")).endswith("_recycling"))
+    # 1. Nothing changed: every recipe of the "before" dump is in the flag-on dump, unchanged. New ones may appear.
+    def compare(rb_, tb_, label, what):
+        missing_ = sorted(r for r in rb_ if r not in ron)
+        changed_ = sorted(r for r in rb_ if r in ron and recipe_key(rb_[r], tb_) != recipe_key(ron[r], ton))
+        new_ = sorted(r for r in ron if r not in rb_)
+        rep.check(label, not missing_ and not changed_,
+                  f"{len(rb_)} recipes {what}; {len(missing_)} missing, {len(changed_)} changed with the flag on; "
+                  f"{len(new_)} new")
+        for r in (missing_ + changed_)[:20]:
+            rep.note(("missing: " if r in missing_ else "changed: ") + r)
+        return new_
+
+    ton = on["recipe_dump"].get("tags", {})
+    new = compare(rb, before["recipe_dump"].get("tags", {}), "1 nothing changed", f"before ({bname})")
+    recycling = sum(1 for r in rb.values() if str(r["json"].get("category", "")).endswith("_recycling"))
     rep.note(f"{recycling} GTM recycling recipes compared on the recycled item only (amounts vary between boots)")
-    for r in (missing + changed)[:20]:
-        rep.note(("missing: " if r in missing else "changed: ") + r)
     for r in new[:40]:
         rep.note("new: " + r)
+    if baseline:
+        # The flag must still give back what the branch has without it.
+        compare(roff, off["recipe_dump"].get("tags", {}), "1a flag off against on", "with the flag off")
+        # In the branch even with the flag off, but not in the ref: generated by something the branch registers
+        # (fine for a new material's own recipes) or a recipe the flag fails to gate. Checks 2 to 4 cover them.
+        ungated = sorted(r for r in roff if r not in rb)
+        rep.note(f"{len(ungated)} recipes in the branch with the flag off but not in {baseline} (registrations or "
+                 "ungated recipes; checks 2 to 4 cover them)")
+        for r in ungated[:20]:
+            rep.note("not gated by the flag: " + r)
 
     # Deposits are content like recipes: the flag gates them, so with it off there must be none.
     off_deposits = [d["id"] for d in off["world_dump"]["deposits"]]
@@ -232,7 +260,7 @@ def check_mode(out, mode, rep):
                   "is a lowercase tier name such as \"hv\", controller a machine id): " + "; ".join(untiered))
         return
 
-    # 2. Never earlier: the tier model with the flag off and on.
+    # 2. Never earlier: the tier model on the "before" dump and on the flag-on dump plus deposits.
     model_on_dir = out / mode / "on_model"
     model_on_dir.mkdir(exist_ok=True)
     dump_on = dict(on["recipe_dump"])
@@ -240,11 +268,11 @@ def check_mode(out, mode, rep):
     (model_on_dir / "recipe_dump.json").write_text(json.dumps(dump_on), encoding="utf-8")
     (model_on_dir / "vein_dump.json").write_text(json.dumps(on["vein_dump"]), encoding="utf-8")
     with ThreadPoolExecutor(2) as pool:
-        m_off, m_on = pool.map(run_model, [out / mode / "off", model_on_dir])
+        m_off, m_on = pool.map(run_model, [out / mode / bdir, model_on_dir])
     f_off, f_on = m_off["first"], m_on["first"]
     earlier = sorted((n, f_off[n], f_on[n]) for n in f_off if n in f_on and f_on[n] < f_off[n])
     rep.check("2 never earlier", not earlier,
-              f"{len(f_off)} items reached with the flag off, {len(f_on)} with it on; {len(earlier)} reached earlier")
+              f"{len(f_off)} items reached before ({bname}), {len(f_on)} with the flag on; {len(earlier)} reached earlier")
     for n, a, b in earlier[:20]:
         rep.note(f"earlier: {n} {first_tier_name(a)} -> {first_tier_name(b)}")
 
@@ -256,7 +284,7 @@ def check_mode(out, mode, rep):
     for d in deposits:
         for o in d["outputs"]:
             made.setdefault("i:" + o, "deposit " + d["id"])
-    off_text = json.dumps(off["recipe_dump"])
+    off_text = json.dumps(before["recipe_dump"])
     only_new, fork_own = [], []
     for o, src in sorted(made.items()):
         if o in f_off:
@@ -267,7 +295,7 @@ def check_mode(out, mode, rep):
         else:
             only_new.append((o, src))
     rep.check("3 never the only source", not only_new,
-              f"{len(made)} outputs; {len(made) - len(only_new) - len(fork_own)} reachable with the flag off, "
+              f"{len(made)} outputs; {len(made) - len(only_new) - len(fork_own)} reachable before ({bname}), "
               f"{len(fork_own)} the fork's own new items, {len(only_new)} only from the fork")
     for o, src in only_new[:20]:
         rep.note(f"only from the fork: {o} (from {src})")
@@ -279,16 +307,23 @@ def check_mode(out, mode, rep):
     for o, src in bad[:20]:
         rep.note(f"forbidden: {o} (from {src})")
 
-    # 5. Bedrock fluids unchanged.
-    fv_off, fv_on = off["world_dump"]["fluidVeins"], on["world_dump"]["fluidVeins"]
+    # 5. Bedrock fluids unchanged: the fluid veins before and with the flag on (and off), and
+    # infiniteBedrockOresFluids in every boot equal to the ref's gtceu.yaml.
+    fv_before, fv_off, fv_on = before["world_dump"]["fluidVeins"], off["world_dump"]["fluidVeins"], on["world_dump"]["fluidVeins"]
     base_yaml = (out / "base" / f"{mode}.gtceu.yaml").read_text(encoding="utf-8")
     base_inf = re.search(r"^\s*infiniteBedrockOresFluids:\s*(\w+)", base_yaml, re.M).group(1) == "true"
     cfg_off, cfg_on = off["world_dump"]["config"], on["world_dump"]["config"]
-    same = canon(fv_off) == canon(fv_on)
-    inf_ok = cfg_off["infiniteBedrockOresFluids"] == cfg_on["infiniteBedrockOresFluids"] == base_inf
+    same = canon(fv_before) == canon(fv_on) == canon(fv_off)
+    infs = {d["world_dump"]["config"]["infiniteBedrockOresFluids"] for _, d in dumps}
+    inf_ok = infs == {base_inf}
     rep.check("5 bedrock fluids unchanged", same and inf_ok,
-              f"{len(fv_off)} fluid veins, {'equal' if same else 'DIFFERENT'} off and on; infiniteBedrockOresFluids "
-              f"{cfg_on['infiniteBedrockOresFluids']} (main: {base_inf})")
+              f"{len(fv_before)} fluid veins before, {len(fv_on)} with the flag on, {'equal' if same else 'DIFFERENT'}; "
+              f"infiniteBedrockOresFluids {sorted(infs)} ({baseline or 'main'}: {base_inf})")
+    if not same:
+        ids_b, ids_on = {v["id"]: canon(v) for v in fv_before}, {v["id"]: canon(v) for v in fv_on}
+        for i in sorted(set(ids_b) | set(ids_on))[:200]:
+            if ids_b.get(i) != ids_on.get(i):
+                rep.note(f"fluid vein differs: {i}")
 
     # Not spec checks: facts worth seeing.
     rep.note(f"doBedrockOres {cfg_on['doBedrockOres']}, bedrockOreDistance {cfg_on['bedrockOreDistance']}, "
@@ -305,13 +340,19 @@ def check_mode(out, mode, rep):
 
 
 def main():
-    if len(sys.argv) < 3:
+    args = sys.argv[1:]
+    baseline = None
+    if "--baseline" in args:
+        i = args.index("--baseline")
+        baseline = args[i + 1]
+        del args[i:i + 2]
+    if len(args) < 2:
         sys.exit(__doc__)
-    out = Path(sys.argv[1])
+    out = Path(args[0])
     rep = Report()
-    for mode in sys.argv[2:]:
+    for mode in args[1:]:
         try:
-            check_mode(out, mode, rep)
+            check_mode(out, mode, rep, baseline)
         except Exception as e:  # a broken dump is a failed run, not a pass
             rep.check(f"{mode} run", False, f"{type(e).__name__}: {e}")
     rep.lines.append("\nRESULT: " + ("FAIL" if rep.failed else "PASS"))

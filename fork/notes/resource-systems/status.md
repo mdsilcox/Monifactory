@@ -7,12 +7,12 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | Lane | State | Session | Branch | Last score |
 |---|---|---|---|---|
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted on origin; local deleted once wt-e0 switches | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
-| E0.1 harness follow-up | in progress (assigned to the E0 session) | same as E0 | `fork-res/e0-1-harness` in `../wt-e0` | none yet |
-| E1 void miner | proposed, waiting for the owner to start the card (task_a7076dac) | none | `fork-res/e1-void-miner` in `../wt-e1` | none |
-| E2 space elevator | proposed, waiting for the owner to start the card (task_6cda1680) | none | `fork-res/e2-space-elevator` in `../wt-e2` | none |
-| E3 star lifter | proposed, waiting for the owner to start the card (task_ed0cd519) | none | `fork-res/e3-star-lifter` in `../wt-e3` | none |
+| E0.1 harness follow-up | submitted at 0b5b2866 (baseline PASS in 3 modes, self-test 32/32); coordinator gate review running | same as E0 | `fork-res/e0-1-harness` in `../wt-e0` | none yet |
+| E1 void miner | first pass at 57731a10; queued for harness and in-game testing | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E2 space elevator | first pass at 6071eaf3; queued for in-game testing | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | none |
+| E3 star lifter | first pass at 93e4ba7e (not yet in game or harness); in-game testing | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
 
-E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`.
+E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
 ## Machine schedule
 
@@ -20,11 +20,20 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | E0.1: `run.ps1 --baseline`, 9 Docker boots, no client | 2026-12-07 |
+| Minecraft client (this PC) | E3: `run.ps1 --serve` plus `forkres-test-e3`, about 2 to 3 hours; releases between jobs on request | 2026-12-07 |
 | `ssh dev` | free | |
+
+Queue for the slot: E2 next (`--serve` plus `forkres-test-e2`, 60 to 90 minutes), then E1 (harness normal, hard, expert, then `--serve` plus `forkres-test-e1`). E3 releases between jobs if asked.
 
 ## Decisions (coordinator, within the spec)
 
+- 2026-12-07: E1 deposits: vein size 15 at `bedrockOreDistance` 16 (one-chunk seam, no `gtceu.yaml` change), `yield(75,100)`, no depletion. Quest and controller text must say a region shares one deposit and the next is about 256 blocks away.
+- 2026-12-07: `fork/mod/build.ps1` (Gradle in Docker) does not need the slot; lanes share the `forkres-gradle` volume and retry on a lock timeout.
+
+- 2026-12-07: Lane conventions for all lanes. Lang: own file `kubejs/assets/forkres_<system>/lang/en_us.json`. Quests: one new chapter file each in `config/ftbquests/quests/chapters/` (shared by all modes; `config-overrides` only holds `genesis.snbt`), Main Progression group `18F0ED1F9A002C08`, `order_index` void miner 8, space elevator 9, star lifter 10, gated by a `doForkResources` gamestage quest inside each lane's own chapter (own ids, no cross-lane references), fresh unique ids, no edit to `chapter_groups.snbt` (the owner has uncommitted changes to it in the main checkout, so a merge touching it would fail). Fluids and items in the lane's own folder. Appends to `fork/tools/casings.json` and `fork_ids.txt` are fine. E3 may add a default-off composite option to `make_casing_textures.py` if existing outputs stay byte-identical.
+
+- 2026-12-07: Coordinator session id is `local_e819504a-b3fd-4cd3-96e2-2d876742eb07` (the E1 to E3 briefs named its parent by mistake; corrected by message). Executors send everything there.
+- 2026-12-07: E2 tether material approved: GT material Zenithium (`gtceu:zenithium`) in `space_elevator/materials.js`, registered unconditionally, recipes flag-gated, decomposition off, no edits to existing materials; trinium and osmium as casings; planetary sample stones and sands checked with `tiers.py`. Proposal: `side-session-notes\local_e819504a-...\e2-tether-material-proposal.md`.
 - 2026-12-07: Lanes merge only after E0.1's baseline mode is on `main`, and submit with its output. Reason: the E0 gate found that checks 1, 2, 3 and 5 compare flag off vs on on one branch, so anything registered at startup (new GT materials and their generated recipes, flags on existing materials, recycling changes) lands in both dumps and is never caught.
 - 2026-12-07: E0 approved and merged (merge commit, remote branch deleted).
 - 2026-12-07: Executors write evidence where their own sandbox puts it (E0's went to `side-session-notes\local_e819504a-...`), so every submission must give absolute paths.
@@ -38,7 +47,7 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Blockers and questions for the owner
 
-- The app refuses to start sessions from an automated turn (heartbeat or another session's message), so E1 to E3 are proposal cards. The owner starts them with a click, or by telling the coordinator "start them".
+- None open. (The app refuses to start sessions from automated turns; the owner started E1 to E3 from cards on 2026-12-07.)
 
 ## Notes for the owner at the end
 
@@ -46,5 +55,6 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Log
 
+- 2026-12-07: Owner started E1, E2, E3.
 - 2026-12-07: E0 gate PASS; merged as 4d2f3ef7. E0.1 assigned. E1 to E3 proposed as cards.
 - 2026-12-07: Coordinator started. Read handoff, spec, rubric, briefs. Started E0.
