@@ -12,6 +12,10 @@ any rule fails. Standard library only. The rules, from spec section 5 and the E3
 3. Each plasma has one separation recipe, whose products are exactly the spec's table for that depth; the deep
    one makes only a little neutronium (a chanced small dust).
 4. The containment fluid and both controllers have a recipe.
+5. The middle layer is a bulk source, never a cheaper one: lifting and separating 1000 mB of radiative plasma,
+   with its EU split evenly over every unit it yields (a dust or 1000 mB), costs at least as much per unit as the
+   cheapest existing machine step that makes each of its products. Form conversions (packing small dusts,
+   macerating ingots, extracting solidified neon) are not routes and don't count.
 """
 import json
 import re
@@ -36,7 +40,9 @@ def plasma(depth):
 
 
 def entries(j, side, kind):
-    return ((j.get(side) or {}).get(kind)) or []
+    s = j.get(side)
+    # A few non-GT recipe types in the dump store a side as a list; they have no GT entries to read.
+    return (s.get(kind) or []) if isinstance(s, dict) else []
 
 
 def ids_in(x):
@@ -70,6 +76,80 @@ def circuit_of(j):
         if c.get("type") == "gtceu:circuit":
             return c.get("configuration")
     return None
+
+
+FORM_PREFIX = r"^(small|tiny|double|dense|pure|impure|crushed|refined|purified|solidified|liquid|frozen)_"
+FORM_SUFFIX = r"_(dust|ingot|plate|block|nugget|rod|long_rod|gem|foil|bolt|screw|ring|gear|small_gear|frame|wire|" \
+              r"fine_wire|spring|round|plasma)$"
+
+
+def base_name(name):
+    """The material a form names: silicon_ingot, small_carbon_dust and solidified_neon all give the bare material."""
+    name = name.split(":", 1)[-1].split("/")[-1]
+    name = re.sub(FORM_PREFIX, "", name)
+    name = re.sub(FORM_PREFIX, "", name)
+    return re.sub(FORM_SUFFIX, "", name)
+
+
+def input_names(j):
+    names = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k in ("item", "fluid", "tag"):
+                if isinstance(x.get(k), str):
+                    names.append(x[k])
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(j.get("inputs"))
+    return names
+
+
+def eu_per_tick(j):
+    total = 0
+    for e in entries(j, "tickInputs", "eu"):
+        c = e.get("content")
+        if isinstance(c, (int, float)):
+            total += c
+        elif isinstance(c, dict):
+            total += (c.get("voltage") or 0) * (c.get("amperage") or 1)
+    return total
+
+
+def units_made(j, mat):
+    """How many units of material mat a recipe makes: dusts count 1, fluids 1 per 1000 mB, chances averaged."""
+    units = 0.0
+    for e in entries(j, "outputs", "item"):
+        c = e.get("content") or {}
+        item = (c.get("ingredient") or {}).get("item") or c.get("item")
+        if item and item.startswith("gtceu:") and re.fullmatch(rf"{mat}_dust", item.split(":")[1]):
+            units += (c.get("count") or 1) * (e.get("chance", 10000) or 10000) / 10000
+    for e in entries(j, "outputs", "fluid"):
+        c = e.get("content") or {}
+        if any(v.get("fluid") == f"gtceu:{mat}" for v in c.get("value") or []):
+            units += (c.get("amount") or 0) / 1000 * (e.get("chance", 10000) or 10000) / 10000
+    return units
+
+
+def cheapest_route(recipes, mat):
+    """The lowest EU per unit of mat among recipes outside this lane that don't just change its form."""
+    best = None
+    for rid, r in recipes.items():
+        j = r.get("json") or {}
+        if LANE in rid or r.get("type") == "gtceu:packer":
+            continue
+        made = units_made(j, mat)
+        if made <= 0 or not j.get("duration"):
+            continue
+        if any(base_name(n) == mat for n in input_names(j)):
+            continue
+        cost = eu_per_tick(j) * j["duration"] / made
+        if cost > 0 and (best is None or cost < best[0]):
+            best = (cost, rid)
+    return best
 
 
 class Report:
@@ -138,6 +218,26 @@ def check_mode(out, mode, rep):
         made.update(ids_in(j.get("outputs")))
     for target in [CONTAINMENT] + CONTROLLERS:
         rep.check(f"4. {target} has a recipe", target in made)
+
+    lift = next((j for j in lifts.values() if (j.get("data") or {}).get("forkres_depth") == 2), None)
+    sep = next((j for j in lane.values() if j.get("type") != "gtceu:star_lifter"
+                and plasma("middle") in ids_in(entries(j, "inputs", "fluid"))), None)
+    if lift is None or sep is None:
+        rep.check("5. middle: lift and separation recipes found", False)
+        return
+    lifted = sum((e.get("content") or {}).get("amount") or 0 for e in entries(lift, "outputs", "fluid"))
+    sep_in = sum((e.get("content") or {}).get("amount") or 0 for e in entries(sep, "inputs", "fluid"))
+    cost = eu_per_tick(lift) * lift["duration"] * sep_in / lifted + eu_per_tick(sep) * sep["duration"]
+    units = sum(units_made(sep, m) for m in PRODUCTS["middle"])
+    per_unit = cost / units
+    print(f"  middle: {cost / 1e6:.1f}M EU per {sep_in} mB for {units:g} units, {per_unit / 1e6:.2f}M EU a unit")
+    for mat in sorted(PRODUCTS["middle"]):
+        best = cheapest_route(on, mat)
+        if best is None:
+            rep.check(f"5. middle: {mat} has no other route to undercut", True)
+            continue
+        rep.check(f"5. middle: {mat} no cheaper than {best[1]} ({best[0]:,.0f} EU a unit)", per_unit >= best[0],
+                  f"{per_unit:,.0f} EU a unit here")
 
 
 def main():
