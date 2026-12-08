@@ -12,12 +12,12 @@ const VoidMinerStartup = {
     ModifierFunction: Java.loadClass("com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction"),
     Localization: Java.loadClass("com.lowdragmc.lowdraglib.utils.LocalizationUtils"),
 
-    /** Per Mk: casing, glass, frame material, energy hatch limit, English name. */
+    /** Per Mk: casing, glass and frame material. Rates, parallels and hatch limits are in constants.js. */
     MK: {
-        1: { casing: "void_miner_casing_mk1", glass: "void_miner_glass_mk1", frame: "titanium", energy: 2, roman: "I" },
-        2: { casing: "void_miner_casing_mk2", glass: "void_miner_glass_mk2", frame: "tungsten_steel", energy: 2, roman: "II" },
-        3: { casing: "void_miner_casing_mk3", glass: "void_miner_glass_mk3", frame: "naquadah_alloy", energy: 4, roman: "III" },
-        4: { casing: "void_miner_casing_mk4", glass: "void_miner_glass_mk4", frame: "europium", energy: 4, roman: "IV" },
+        1: { casing: "void_miner_casing_mk1", glass: "void_miner_glass_mk1", frame: "titanium" },
+        2: { casing: "void_miner_casing_mk2", glass: "void_miner_glass_mk2", frame: "tungsten_steel" },
+        3: { casing: "void_miner_casing_mk3", glass: "void_miner_glass_mk3", frame: "naquadah_alloy" },
+        4: { casing: "void_miner_casing_mk4", glass: "void_miner_glass_mk4", frame: "europium" },
     },
 };
 
@@ -39,7 +39,7 @@ StartupEvents.registry("item", event => {
     event.create("void_drill_head")
         .displayName("Void Drill Head")
         .texture("kubejs:item/forkres/void_drill_head")
-        .tooltip(Text.translatable("forkres.void_miner.drill_head.tooltip").gray());
+        .tooltip(Text.translatable("forkres.void_miner.drill_head.tooltip", [`${VoidMiner.DRILL_HEAD_WEAR / 100}`]).gray());
 });
 
 GTCEuStartupEvents.registry("gtceu:recipe_type", event => {
@@ -64,18 +64,20 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
 
     [1, 2, 3, 4].forEach(mk => {
         const m = S.MK[mk];
+        const rates = VoidMiner.MK[mk];
         const casing = `kubejs:${m.casing}`;
         const size = VoidMinerShape.SIZES[mk];
         // Most of the casing count must be casing, so hatches can't replace the floor.
         const minCasings = Math.floor(VoidMinerShape.count(mk, "C") * 0.6);
         event.create(`void_miner_mk${mk}`, "multiblock")
-            .langValue(`Void Miner Mk ${m.roman}`)
+            .langValue(`Void Miner Mk ${rates.roman}`)
             .tooltips(
                 Text.translatable("forkres.void_miner.tooltip.what"),
                 Text.translatable("forkres.void_miner.tooltip.where"),
-                Text.translatable("forkres.void_miner.tooltip.region"),
-                Text.translatable(`forkres.void_miner.tooltip.mk${mk}`),
-                Text.translatable("forkres.void_miner.tooltip.boost"))
+                Text.translatable("forkres.void_miner.tooltip.region", [`${VoidMiner.DEPOSIT_SIZE}`,
+                    `${(VoidMiner.DEPOSIT_SIZE + 1) * 16}`]),
+                Text.translatable(`forkres.void_miner.tooltip.mk${mk}`, [`${rates.parallels}`, `${rates.energyHatches}`]),
+                Text.translatable("forkres.void_miner.tooltip.boost", [2, 3, 4].map(n => `${VoidMiner.MODES[n].boost}`)))
             .rotationState(RotationState.NON_Y_AXIS)
             .recipeTypes("void_miner")
             // The deposit reading lives in a server script (server_scripts/fork_resources/void_miner/logic.js), so
@@ -96,7 +98,7 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
                         .or(Predicates.abilities(PartAbility.EXPORT_ITEMS).setMaxGlobalLimited(2).setPreviewCount(1))
                         .or(Predicates.abilities(PartAbility.INPUT_ENERGY)
                             .setMinGlobalLimited(1)
-                            .setMaxGlobalLimited(m.energy)
+                            .setMaxGlobalLimited(rates.energyHatches)
                             .setPreviewCount(1))
                         .or(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1)))
                     .where("G", Predicates.blocks(`kubejs:${m.glass}`))

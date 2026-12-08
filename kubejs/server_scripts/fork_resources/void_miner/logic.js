@@ -141,6 +141,7 @@ global.voidMinerModify = (machine, recipe) => {
         .compose(fillIn);
 };
 
+// Numbers go into Text.translatable as strings: Rhino hands a bare JS number to Object... as a Double ("3.0").
 global.voidMinerDisplay = (machine, lines) => {
     const L = VoidMinerLogic;
     const level = machine.getLevel();
@@ -148,25 +149,25 @@ global.voidMinerDisplay = (machine, lines) => {
     const here = L.read(level, machine.getPos());
     const pos = machine.getPos();
     if (here == null || here.def == null) {
-        lines.add(Text.translatable("forkres.void_miner.display.no_deposit", [pos.getX() >> 4, pos.getZ() >> 4]).red());
+        lines.add(Text.translatable("forkres.void_miner.display.no_deposit", [`${pos.getX() >> 4}`, `${pos.getZ() >> 4}`]).red());
         lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint").gray());
         return;
     }
     const dep = here.def;
     const mk = L.mkOf(machine);
     const name = Text.translatable(`forkres.void_miner.deposit.${dep.id}`).gold();
-    lines.add(Text.translatable("forkres.void_miner.display.deposit", [name, VoidMiner.MK[dep.mk].roman, here.chunkX, here.chunkZ]));
+    lines.add(Text.translatable("forkres.void_miner.display.deposit", [name, VoidMiner.MK[dep.mk].roman, `${here.chunkX}`, `${here.chunkZ}`]));
     const sum = dep.ores.reduce((a, o) => a + o.weight, 0);
     dep.ores.forEach(o => {
-        lines.add(Text.translatable("forkres.void_miner.display.ore", [o.material.getLocalizedName(), Math.round(100 * o.weight / sum)])
+        lines.add(Text.translatable("forkres.void_miner.display.ore", [o.material.getLocalizedName(), `${Math.round(100 * o.weight / sum)}`])
             .color(o.color));
     });
-    lines.add(Text.translatable("forkres.void_miner.display.yield", [here.yield]));
+    lines.add(Text.translatable("forkres.void_miner.display.yield", [`${here.yield}`]));
     lines.add(Text.translatable("forkres.void_miner.display.region").gray());
     if (dep.mk > mk) {
         lines.add(Text.translatable("forkres.void_miner.display.needs_mk", [VoidMiner.MK[dep.mk].roman]).red());
     } else {
-        lines.add(Text.translatable("forkres.void_miner.display.parallels", [VoidMiner.MK[mk].parallels,
+        lines.add(Text.translatable("forkres.void_miner.display.parallels", [`${VoidMiner.MK[mk].parallels}`,
             VoidMiner.MK[dep.mk].tier.toUpperCase()]).gray());
     }
 };
