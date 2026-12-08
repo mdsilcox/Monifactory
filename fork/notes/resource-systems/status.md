@@ -6,7 +6,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 
 | Lane | State | Session | Branch | Last score |
 |---|---|---|---|---|
-| E0 foundation | in progress | E0 session (started 2026-12-07) | worktree branch, see session | none yet |
+| E0 foundation | in progress | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | `fork-res/e0-foundation` in `../wt-e0` | none yet |
 | E1 void miner | waiting on E0 merge | none | none | none |
 | E2 space elevator | waiting on E0 merge | none | none | none |
 | E3 star lifter | waiting on E0 merge | none | none | none |
@@ -22,6 +22,7 @@ One Minecraft client on this PC at a time, one user of `ssh dev` at a time. Exec
 
 ## Decisions (coordinator, within the spec)
 
+- 2026-12-07: The app can't make worktrees here (session folder is the parent of the repo), so each executor makes its own: `git worktree add ../wt-eN -b fork-res/eN-<name> main`. Never edit in the main checkout.
 - 2026-12-07: E0 runs alone first; E1 to E3 start only after E0 is merged into `main`.
 - 2026-12-07: Executors may not edit shared files (`_packmode.js`, `config-overrides/*/gtceu.yaml`, kubejs lang, ftbquests chapter groups, companion mod shared code) without asking. E0 is the exception: its brief builds the flag, the yaml change and the mod skeleton.
 
