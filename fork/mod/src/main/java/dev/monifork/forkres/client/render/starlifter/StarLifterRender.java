@@ -5,10 +5,14 @@ import dev.monifork.forkres.client.render.ForkRenderTypes;
 import dev.monifork.forkres.client.render.RenderContext;
 import dev.monifork.forkres.client.render.RenderKit;
 
+import com.gregtechceu.gtceu.api.machine.MetaMachine;
 import com.gregtechceu.gtceu.api.machine.feature.IMachineFeature;
+import com.gregtechceu.gtceu.api.machine.feature.IRecipeLogicMachine;
+import com.gregtechceu.gtceu.api.machine.feature.multiblock.IMultiController;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.client.renderer.machine.DynamicRenderType;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 
@@ -22,6 +26,8 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * The star lifter's showpiece: a miniature star held in the middle of the containment gyroscope, with plasma
@@ -42,8 +48,12 @@ import java.util.List;
  * red streams; deep a contracted blue-white star with thick, slow gold streams pulled from vortices in its
  * surface. Colors come from the recipe ({@code forkres_colors}: star, corona, then the stream colors).
  *
- * <p>Detail drops with distance (granules, prominences, sheaths and most packets go first); the base class culls,
- * fades and stops drawing when the machine idles.
+ * <p>Idle but formed, the lifter shows its dormant look instead: the star banked down to a small, dark ember with
+ * a faint halo, the containment bands holding a low steady glow and the coil nodes dimly lit. Nothing moves. The
+ * two looks cross-fade over the base class's fade time ({@link StarLifterIdle}).
+ *
+ * <p>Detail drops with distance (granules, prominences, sheaths and most packets go first); the base class culls
+ * and fades the whole render in when the structure forms and out when it breaks.
  */
 public class StarLifterRender extends ForkRender<StarLifterRender> {
 
@@ -57,6 +67,9 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     /** Shallow-layer colors, for a recipe that carries none: star, corona, streams. */
     private static final int[] FALLBACK = { 0xFFE9A8, 0xFFB347, 0xBFE3FF, 0xFFF4D6, 0x9FD0FF };
     private static final int GRANULES = 96;
+    /** The dormant look's colors: the banked star's face and limb, its halo, the held fields, the coil nodes. */
+    private static final int EMBER_CORE = 0x8A3410, EMBER_LIMB = 0x220803, EMBER_HALO = 0xB8471C;
+    private static final int HELD_FIELD = 0x4A6C8C, IDLE_NODE = 0x9A5A2E;
 
     private final int tier;
     private final Vector3f anchor;
@@ -65,6 +78,8 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private final List<Vector3f> nodes = new ArrayList<>();
     /** Points spread evenly over the unit sphere, for the boiling surface. */
     private final Vector3f[] granules = new Vector3f[GRANULES];
+    /** Per machine: 0 idle to 1 running, for the cross-fade between the dormant and live looks. */
+    private final Map<MetaMachine, float[]> runs = new WeakHashMap<>();
 
     public StarLifterRender(int tier, Vector3f anchor, float ringRadius) {
         this.tier = tier;
@@ -131,8 +146,63 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         return x - Mth.floor(x);
     }
 
+    /** The star is part of the build: it shows, dormant or live, whenever the structure is formed. */
+    @Override
+    protected boolean isWorking(MetaMachine machine) {
+        return machine instanceof IMultiController controller && controller.isFormed();
+    }
+
     @Override
     protected void draw(RenderContext ctx) {
+        MetaMachine machine = ctx.machine();
+        float[] run = runs.computeIfAbsent(machine, m -> new float[1]);
+        boolean lifting = machine instanceof IRecipeLogicMachine rlm && rlm.getRecipeLogic().isWorking();
+        run[0] = StarLifterIdle.step(run[0], lifting, Minecraft.getInstance().getDeltaFrameTime(), fadeTicks());
+
+        float dormant = StarLifterIdle.dormant(run[0]) * ctx.fade();
+        float active = StarLifterIdle.active(run[0]) * ctx.fade();
+        if (dormant > 0.002f) drawDormant(ctx, dormant);
+        if (active > 0.002f) drawLive(withFade(ctx, active));
+    }
+
+    private static RenderContext withFade(RenderContext c, float fade) {
+        return new RenderContext(c.machine(), c.poseStack(), c.buffers(), c.time(), fade, c.lod(),
+                c.cameraDistance(), c.progress(), c.recipe(), c.colors(), c.billboardRight(), c.billboardUp(),
+                c.viewDir(), c.gameTime(), c.partialTick());
+    }
+
+    /**
+     * Idle: the star banked down to a dark ember with a faint halo, the containment bands holding a low glow and
+     * the coil nodes dimly lit. Static on purpose: nothing turns or pulses while the lifter stands idle.
+     */
+    private void drawDormant(RenderContext ctx, float alpha) {
+        float s = starRadius() * 0.62f;
+        VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
+        drawBody(ctx, tint, s, ctx.byLod(14, 10, 6), ctx.byLod(20, 14, 10), EMBER_CORE, EMBER_LIMB, 0.97f * alpha);
+
+        VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
+        int seg = ctx.byLod(32, 20, 12);
+        RenderKit.glow(ctx, glow, 0, 0, 0, s * 1.5f, EMBER_HALO, 0.28f * alpha, seg);
+        RenderKit.glow(ctx, glow, 0, 0, 0, s * 2.6f, EMBER_HALO, 0.1f * alpha, seg);
+
+        float band = ringRadius - 0.6f;
+        int ringSeg = ctx.byLod(96, 56, 32);
+        RenderKit.ring(ctx, glow, new Quaternionf(), band, 0.3f, HELD_FIELD, 0.16f * alpha, ringSeg);
+        RenderKit.ring(ctx, glow, new Quaternionf().rotateX(Mth.HALF_PI), band, 0.3f, HELD_FIELD, 0.12f * alpha,
+                ringSeg);
+        if (tier >= 2) {
+            RenderKit.ring(ctx, glow, new Quaternionf().rotateZ(Mth.HALF_PI), band, 0.3f, HELD_FIELD,
+                    0.12f * alpha, ringSeg);
+        }
+
+        float end = ringRadius - 0.55f;
+        for (Vector3f d : nodes) {
+            RenderKit.glow(ctx, glow, d.x * end, d.y * end, d.z * end, 0.55f, IDLE_NODE, 0.3f * alpha, 12);
+        }
+    }
+
+    /** Running: the live star, its fields and its plasma streams. */
+    private void drawLive(RenderContext ctx) {
         int depth = depthOf(ctx.recipe());
         // Deep: the star contracts and runs hotter; middle: it swells.
         float s = starRadius() * (depth == 3 ? 0.85f : depth == 2 ? 1.08f : 1f)
@@ -141,7 +211,9 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         // The body first: a solid ball, so the star has a surface and hides the far side of its streams. Asking
         // the buffer source for another render type ends this one's batch, so no consumer is kept across types.
         VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
-        drawBody(ctx, tint, s * 0.98f, ctx.byLod(18, 12, 8), ctx.byLod(28, 18, 12));
+        drawBody(ctx, tint, s * 0.98f, ctx.byLod(18, 12, 8), ctx.byLod(28, 18, 12),
+                RenderKit.brighten(ctx.color(0), 0.45f), RenderKit.mix(ctx.color(1), 0x000000, 0.2f),
+                0.97f * ctx.fade());
 
         VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
         drawStar(ctx, glow, s, depth);
@@ -154,14 +226,12 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
     /**
      * The star's surface with limb darkening: hot and pale where it faces the camera, deeper and redder toward the
-     * edge, so it reads as a ball rather than a flat disc.
+     * edge, so it reads as a ball rather than a flat disc. {@code core} is the color facing the camera,
+     * {@code limb} the color at the edge.
      */
     private static void drawBody(RenderContext ctx, VertexConsumer vc, float radius, int latSegments,
-                                 int lonSegments) {
-        float alpha = 0.97f * ctx.fade();
+                                 int lonSegments, int core, int limb, float alpha) {
         if (alpha <= 0.002f) return;
-        int core = RenderKit.brighten(ctx.color(0), 0.45f);
-        int limb = RenderKit.mix(ctx.color(1), 0x000000, 0.2f);
         Vector3f view = ctx.viewDir();
         Matrix4f pose = ctx.pose();
         Vector3f[] quad = new Vector3f[4];
