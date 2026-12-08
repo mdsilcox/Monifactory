@@ -55,7 +55,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
     static final float POD_CEILING = 150;
 
     /** Animation periods, in ticks. */
-    static final float PULSE_PERIOD = 440, BLINK_PERIOD = 60, WAYSTATION_PERIOD = 1600, RING_PERIOD = 200,
+    static final long PULSE_PERIOD = 440, BLINK_PERIOD = 60, WAYSTATION_PERIOD = 1600, RING_PERIOD = 200,
             POD_PERIOD = 400;
 
     static final int TETHER = 0x23305E;      // Zenithium
@@ -319,16 +319,9 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         return new float[] { y, visible, up ? 1 : -1 };
     }
 
-    /**
-     * 0 to 1 through a cycle of {@code periodTicks}. Every animation goes through here, so it can move to the
-     * render base's exact phase helper in one place. Computed from the whole game tick (a long) so it stays smooth
-     * in old worlds, plus the partial tick.
-     */
-    private static float phase(RenderContext ctx, float periodTicks) {
-        long tick = ctx.machine().getLevel() == null ? 0 : ctx.machine().getLevel().getGameTime();
-        float partial = ctx.time() - (float) Math.floor(ctx.time());
-        double cycle = (tick % (long) periodTicks + partial) / periodTicks;
-        return (float) (cycle - Math.floor(cycle));
+    /** 0 to 1 through a cycle of {@code periodTicks}: the render base's exact phase, for every animation here. */
+    private static float phase(RenderContext ctx, long periodTicks) {
+        return ctx.phase(periodTicks);
     }
 
     private static void ringAt(RenderContext ctx, VertexConsumer vc, Matrix4f pose, Quaternionf rotation,
