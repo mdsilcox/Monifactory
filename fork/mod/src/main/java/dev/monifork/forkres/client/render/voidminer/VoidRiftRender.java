@@ -87,6 +87,19 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
         return FALLBACK;
     }
 
+    /**
+     * How far through a looping animation of the given period, in ticks, the render is: 0 to 1. Every animation
+     * reads time through here, so moving to the base class's exact phase helper is a one-line change.
+     */
+    private static float phase(RenderContext ctx, int periodTicks) {
+        return (ctx.time() % periodTicks) / periodTicks;
+    }
+
+    /** {@link #phase} as an angle, 0 to two pi: one full turn per period. */
+    private static float spin(RenderContext ctx, int periodTicks) {
+        return phase(ctx, periodTicks) * Mth.TWO_PI;
+    }
+
     /** The cap block's underside, in local space. */
     private float capY() {
         return shaftTop - 0.5f - anchor.y;
@@ -94,7 +107,6 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
 
     @Override
     protected void draw(RenderContext ctx) {
-        float t = ctx.time();
         float fade = ctx.fade();
         float floor = -chamberHeight / 2f;
         float rift = floor + 0.04f;
@@ -122,14 +134,14 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
             for (int k = 0; k < armSteps; k++) {
                 float s = (k + 0.5f) / armSteps;
                 float r = rr * (0.12f + 0.84f * s);
-                float angle = a * Mth.TWO_PI / arms + s * 2.6f - t * (0.045f + 0.01f * mk);
+                float angle = a * Mth.TWO_PI / arms + s * 2.6f - spin(ctx, 150 - 20 * mk);
                 float size = radius * (0.26f - 0.12f * s);
                 flatGlow(ctx, vc, Mth.cos(angle) * r, rift + 0.01f, Mth.sin(angle) * r, size, color,
                         (0.75f - 0.45f * s) * fade, 8);
             }
         }
         // The singularity at the center, breathing with the run's progress.
-        float pulse = 1 + 0.15f * Mth.sin(t * 0.2f) + 0.4f * ctx.progress();
+        float pulse = 1 + 0.15f * Mth.sin(spin(ctx, 32)) + 0.4f * ctx.progress();
         RenderKit.glow(ctx, vc, 0, rift + 0.15f, 0, 0.55f * pulse, ctx.color(0), 0.6f * fade, ctx.byLod(16, 10, 8));
         RenderKit.glow(ctx, vc, 0, rift + 0.15f, 0, 0.25f * pulse, 0xFFFFFF, 0.85f * fade, 8);
 
@@ -141,7 +153,7 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
                 ctx.color(1), ctx.color(0), 0.12f * fade, 0.3f * fade);
         if (ctx.lod() < 2) {
             for (int i = 0; i < 3; i++) {
-                Quaternionf bit = new Quaternionf().rotateY(t * 0.5f + i * 2.1f).rotateX(0.5f + 0.25f * i);
+                Quaternionf bit = new Quaternionf().rotateY(spin(ctx, 12) + i * 2.1f).rotateX(0.5f + 0.25f * i);
                 ctx.poseStack().pushPose();
                 ctx.poseStack().translate(0, rift + 0.35f + 0.12f * i, 0);
                 RenderKit.ring(ctx, vc, bit, 0.28f + 0.1f * i, 0.07f, RenderKit.brighten(ctx.color(i), 0.3f),
@@ -154,28 +166,28 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
         if (ctx.lod() < 2) {
             int motes = ctx.byLod(10, 4, 0) * (mk + 1) + 6;
             for (int i = 0; i < motes; i++) {
-                float phase = (t * (0.006f + 0.0015f * mk) + i * 0.6180339f) % 1f;
-                float y = Mth.lerp(phase, rift + 0.2f, cap - 0.2f);
+                float rise = (phase(ctx, 150 - 16 * mk) + i * 0.6180339f) % 1f;
+                float y = Mth.lerp(rise, rift + 0.2f, cap - 0.2f);
                 float inChamber = Mth.clamp((deck - y) / (deck - rift), 0, 1);
                 float r = Mth.lerp(inChamber, hollow * 0.55f, rr * (0.35f + 0.5f * ((i * 0.37f) % 1f)));
-                float angle = i * 2.39996f + t * 0.08f + phase * 7f;
-                float alpha = Mth.sin(phase * Mth.PI) * 0.95f * fade;
+                float angle = i * 2.39996f + spin(ctx, 80) + rise * 7f;
+                float alpha = Mth.sin(rise * Mth.PI) * 0.95f * fade;
                 RenderKit.glow(ctx, vc, Mth.cos(angle) * r, y, Mth.sin(angle) * r, 0.11f + 0.05f * inChamber,
                         ctx.color(i), alpha, 6);
             }
             // Energy pulses climbing the shaft, one more per Mk.
             for (int i = 0; i <= mk; i++) {
-                float phase = (t * 0.02f + i / (float) (mk + 1)) % 1f;
-                float y = Mth.lerp(phase, deck + 0.5f, cap - 0.1f);
+                float rise = (phase(ctx, 50) + i / (float) (mk + 1)) % 1f;
+                float y = Mth.lerp(rise, deck + 0.5f, cap - 0.1f);
                 translateRing(ctx, vc, y, Math.max(0.3f, hollow * 0.9f), ctx.color(i + 1),
-                        Mth.sin(phase * Mth.PI) * 0.6f * fade);
+                        Mth.sin(rise * Mth.PI) * 0.6f * fade);
             }
         }
 
         // 4. Grander per Mk.
         if (mk >= 2) {
             // A flare on top of the cap, where the drill's power comes in.
-            float flare = 0.6f + 0.15f * mk + 0.1f * Mth.sin(t * 0.3f);
+            float flare = 0.6f + 0.15f * mk + 0.1f * Mth.sin(spin(ctx, 20));
             RenderKit.glow(ctx, vc, 0, cap + 1.15f, 0, flare, ctx.color(0), 0.5f * fade, ctx.byLod(16, 10, 8));
             RenderKit.glow(ctx, vc, 0, cap + 1.15f, 0, flare * 0.4f, 0xFFFFFF, 0.7f * fade, 8);
         }
@@ -183,8 +195,8 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
             // Gyroscope rings turning around the rift inside the chamber.
             int gyros = mk - 1;
             for (int i = 0; i < gyros; i++) {
-                Quaternionf rot = new Quaternionf().rotateY(t * (0.015f + 0.008f * i) * (i % 2 == 0 ? 1 : -1))
-                        .rotateX(0.9f + 0.45f * i).rotateZ(t * 0.01f);
+                Quaternionf rot = new Quaternionf().rotateY(spin(ctx, 420 / (i + 1)) * (i % 2 == 0 ? 1 : -1))
+                        .rotateX(0.9f + 0.45f * i).rotateZ(spin(ctx, 630));
                 ctx.poseStack().pushPose();
                 ctx.poseStack().translate(0, floor + chamberHeight * 0.45f, 0);
                 RenderKit.ring(ctx, vc, rot, rr * (0.7f - 0.12f * i), 0.16f, ctx.color(i + 2), 0.5f * fade, ringSeg);
@@ -193,10 +205,10 @@ public class VoidRiftRender extends ForkRender<VoidRiftRender> {
             // Halos around the deck, outside the structure: the miner's mark from across the base.
             int halos = mk - 2;
             for (int i = 0; i < halos; i++) {
-                float hy = deck + 1.2f + 1.6f * i + 0.15f * Mth.sin(t * 0.05f + i);
+                float hy = deck + 1.2f + 1.6f * i + 0.15f * Mth.sin(spin(ctx, 125) + i);
                 ctx.poseStack().pushPose();
                 ctx.poseStack().translate(0, hy, 0);
-                RenderKit.ring(ctx, vc, new Quaternionf().rotateY(t * 0.01f), radius + 1.4f + 0.6f * i,
+                RenderKit.ring(ctx, vc, new Quaternionf().rotateY(spin(ctx, 630)), radius + 1.4f + 0.6f * i,
                         0.35f, ctx.color(i), 0.55f * fade, ringSeg);
                 ctx.poseStack().popPose();
             }
