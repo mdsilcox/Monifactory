@@ -9,6 +9,7 @@ import com.gregtechceu.gtceu.api.machine.feature.IMachineFeature;
 import com.gregtechceu.gtceu.api.recipe.GTRecipe;
 import com.gregtechceu.gtceu.client.renderer.machine.DynamicRenderType;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 
@@ -16,6 +17,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.jetbrains.annotations.NotNull;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -124,6 +126,19 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         return Mth.clamp(recipe.data.getInt("forkres_depth"), 1, 3);
     }
 
+    /** Ticks after which the animation clock wraps (100 minutes); one frame jumps when it does. */
+    private static final long ANIM_PERIOD = 120_000L;
+
+    /**
+     * Animation clock kept small. Mth.sin stops changing once its argument passes about 2e5 radians, and a float
+     * world time loses the partial tick in old worlds, so the phase is taken from the long game time modulo a
+     * period, plus the frame's partial tick.
+     */
+    private static float animTime(RenderContext ctx) {
+        long gameTime = ctx.machine().getLevel() == null ? 0 : ctx.machine().getLevel().getGameTime();
+        return (gameTime % ANIM_PERIOD) + Minecraft.getInstance().getFrameTime();
+    }
+
     /** Fixed pseudo-random 0..1 per index, so every machine flickers the same way without state. */
     private static float hash(int i) {
         float x = Mth.sin(i * 12.9898f + 78.233f) * 43758.547f;
@@ -133,7 +148,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     @Override
     protected void draw(RenderContext ctx) {
         int depth = depthOf(ctx.recipe());
-        float t = ctx.time();
+        float t = animTime(ctx);
         // Deep: the star contracts and runs hotter; middle: it swells.
         float s = starRadius() * (depth == 3 ? 0.85f : depth == 2 ? 1.08f : 1f)
                 * (1 + 0.035f * Mth.sin(t * 0.08f) + 0.015f * Mth.sin(t * 0.23f));
@@ -141,8 +156,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         // The body first: a solid ball, so the star has a surface and hides the far side of its streams. Asking
         // the buffer source for another render type ends this one's batch, so no consumer is kept across types.
         VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
-        RenderKit.sphere(ctx, tint, s * 0.98f, RenderKit.brighten(ctx.color(0), 0.2f), 0.95f * ctx.fade(),
-                ctx.byLod(18, 12, 8), ctx.byLod(28, 18, 12));
+        drawBody(ctx, tint, s * 0.98f, ctx.byLod(18, 12, 8), ctx.byLod(28, 18, 12));
 
         VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
         drawStar(ctx, glow, s, depth);
@@ -153,17 +167,52 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         if (ctx.lod() < 2) drawProminences(ctx, glow, s, depth);
     }
 
+    /**
+     * The star's surface with limb darkening: hot and pale where it faces the camera, deeper and redder toward the
+     * edge, so it reads as a ball rather than a flat disc.
+     */
+    private static void drawBody(RenderContext ctx, VertexConsumer vc, float radius, int latSegments,
+                                 int lonSegments) {
+        float alpha = 0.97f * ctx.fade();
+        if (alpha <= 0.002f) return;
+        int core = RenderKit.brighten(ctx.color(0), 0.45f);
+        int limb = RenderKit.mix(ctx.color(1), 0x000000, 0.2f);
+        Vector3f view = ctx.viewDir();
+        Matrix4f pose = ctx.pose();
+        Vector3f[] quad = new Vector3f[4];
+        for (int i = 0; i < latSegments; i++) {
+            float t0 = Mth.PI * i / latSegments - Mth.HALF_PI, t1 = Mth.PI * (i + 1) / latSegments - Mth.HALF_PI;
+            for (int j = 0; j < lonSegments; j++) {
+                float p0 = Mth.TWO_PI * j / lonSegments, p1 = Mth.TWO_PI * (j + 1) / lonSegments;
+                quad[0] = unit(t0, p0);
+                quad[1] = unit(t0, p1);
+                quad[2] = unit(t1, p1);
+                quad[3] = unit(t1, p0);
+                for (Vector3f n : quad) {
+                    float mu = Math.max(0, -n.dot(view));
+                    int c = RenderKit.mix(limb, core, (float) Math.sqrt(mu));
+                    RenderKit.vertex(vc, pose, n.x * radius, n.y * radius, n.z * radius, c, alpha);
+                }
+            }
+        }
+    }
+
+    private static Vector3f unit(float lat, float lon) {
+        float r = Mth.cos(lat);
+        return new Vector3f(Mth.cos(lon) * r, Mth.sin(lat), Mth.sin(lon) * r);
+    }
+
     private void drawStar(RenderContext ctx, VertexConsumer glow, float s, int depth) {
-        float t = ctx.time();
+        float t = animTime(ctx);
         float fade = ctx.fade();
         int star = ctx.color(0);
         int corona = ctx.color(1);
 
         // The bright limb and the glow round it.
         int lat = ctx.byLod(18, 12, 8), lon = ctx.byLod(28, 18, 12);
-        RenderKit.sphere(ctx, glow, s * 1.04f, star, 0.3f * fade, lat, lon);
+        RenderKit.sphere(ctx, glow, s * 1.04f, star, 0.16f * fade, lat, lon);
         int seg = ctx.byLod(32, 20, 12);
-        RenderKit.glow(ctx, glow, 0, 0, 0, s * 1.55f, RenderKit.brighten(star, 0.35f), 0.6f * fade, seg);
+        RenderKit.glow(ctx, glow, 0, 0, 0, s * 1.55f, RenderKit.brighten(star, 0.35f), 0.32f * fade, seg);
         RenderKit.glow(ctx, glow, 0, 0, 0, s * 2.3f, corona, 0.38f * fade, seg);
         RenderKit.glow(ctx, glow, 0, 0, 0, s * 3.4f, corona, 0.16f * fade * (0.85f + 0.15f * Mth.sin(t * 0.05f)), seg);
 
@@ -200,7 +249,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
     /** Glowing bands inside the physical rings, and fast inner rings around the star. */
     private void drawFields(RenderContext ctx, VertexConsumer glow, float s) {
-        float t = ctx.time();
+        float t = animTime(ctx);
         float fade = ctx.fade();
         int seg = ctx.byLod(96, 56, 32);
         float band = ringRadius - 0.6f;
@@ -235,7 +284,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
     /** One plasma stream from the star's surface out to coil node {@code i}. */
     private void drawStream(RenderContext ctx, VertexConsumer glow, int i, float s, int depth) {
-        float t = ctx.time();
+        float t = animTime(ctx);
         float fade = ctx.fade();
         Vector3f d = nodes.get(i);
         int c = ctx.color(2 + i % 3);
@@ -318,7 +367,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
     /** Loops of plasma that rise off the surface and fall back, more of them on the middle layer. */
     private void drawProminences(RenderContext ctx, VertexConsumer glow, float s, int depth) {
-        float t = ctx.time();
+        float t = animTime(ctx);
         float fade = ctx.fade();
         int count = (depth == 2 ? 5 : 3) + tier;
         int segs = ctx.byLod(14, 8, 0);

@@ -89,3 +89,15 @@ test("Mk 2 is visibly grander than Mk 1: wider, taller, more rings, nodes and gl
     assert.ok(b.nodes.length > a.nodes.length);
     assert.ok(cells(b, "G").length > cells(a, "G").length);
 });
+
+test("the layout is the same without Math constants (KubeJS Rhino has no Math.SQRT2)", () => {
+    const RhinoMath = Object.fromEntries(Object.getOwnPropertyNames(Math)
+        .filter(k => typeof Math[k] === "function").map(k => [k, Math[k]]));
+    const RhinoGeometry = new Function("Math", src + "\nreturn StarLifterGeometry;")(RhinoMath);
+    for (const tier of TIERS) {
+        assert.deepEqual(RhinoGeometry.layout(tier).aisles, Geometry.layout(tier).aisles);
+    }
+    for (const n of RhinoGeometry.layout(2).nodes) {
+        assert.ok([n.dx, n.dy, n.dz].every(Number.isInteger), `node ${JSON.stringify(n)} has whole coordinates`);
+    }
+});

@@ -21,7 +21,7 @@ if (doForkResources) {
                 .inputFluids(`kubejs:stellar_containment_fluid ${d.containment}`)
                 .outputFluids(`kubejs:stellar_plasma_${depth} ${d.plasma}`)
                 .duration(d.duration)
-                .EUt(va(d.voltage) * d.amps)
+                .EUt(va(d.voltage), d.amps)
                 .dimension(SL.dimension)
                 .addDataNumber("forkres_depth", d.depth)
                 .addDataNumber("forkres_min_tier", d.minTier)

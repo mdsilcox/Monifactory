@@ -17,7 +17,7 @@ const StarLifterParts = {
 };
 
 /** True if a level is Mercury orbit. */
-const starLifterInOrbit = (level) => level != null && `${level.dimension().location()}` == StarLifterConstants.dimension;
+const starLifterInOrbit = (level) => level != null && `${level.getDimension()}` == StarLifterConstants.dimension;
 
 /**
  * Recipe modifier: refuses depths deeper than this tier reaches, then runs as many parallels as the tier has and
@@ -69,7 +69,7 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
                 const level = controller.self().getLevel();
                 if (!starLifterInOrbit(level)) {
                     list.add(Text.translatable("forkres.star_lifter.display.not_in_orbit",
-                        level == null ? "?" : `${level.dimension().location()}`).red());
+                        level == null ? "?" : `${level.getDimension()}`).red());
                 } else if (controller.isFormed()) {
                     list.add(Text.translatable("forkres.star_lifter.display.depths", depthNames).gray());
                 }
@@ -95,7 +95,10 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
                         .or(Predicates.abilities(PartAbility.INPUT_LASER).setMaxGlobalLimited(1))
                         .or(Predicates.abilities(PartAbility.IMPORT_FLUIDS).setMinGlobalLimited(1).setPreviewCount(1))
                         .or(Predicates.abilities(PartAbility.EXPORT_FLUIDS).setMinGlobalLimited(1).setPreviewCount(1))
-                        .or(Predicates.abilities(PartAbility.IMPORT_ITEMS).setMaxGlobalLimited(2).setPreviewCount(1))
+                        .or(Predicates.abilities(PartAbility.IMPORT_ITEMS)
+                            .setMinGlobalLimited(1)
+                            .setMaxGlobalLimited(2)
+                            .setPreviewCount(1))
                         .or(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1)))
                     .where("R", Predicates.blocks(parts.casing))
                     .where("K", Predicates.blocks("kubejs:omnic_matrix_coil_block"))

@@ -41,8 +41,9 @@ const StarLifterGeometry = {
             nodeKey[`${dx},${dy},${dz}`] = true;
         };
         [[R, 0], [-R, 0], [0, R], [0, -R]].forEach(p => addNode(p[0], 0, p[1]));
+        // Rhino rejects a const inside a block, so the diagonal offset is declared here (and it has no Math.SQRT2).
+        const d = Math.round(R / Math.sqrt(2));
         if (tier >= 2) {
-            const d = Math.round(R / Math.SQRT2);
             [[d, d], [-d, d], [d, -d], [-d, -d]].forEach(p => addNode(p[0], 0, p[1]));
             // The two meridian rings meet over the star: a node for the polar jet.
             addNode(0, R, 0);
@@ -67,18 +68,22 @@ const StarLifterGeometry = {
             return "#";
         };
 
+        // Rhino rejects a const or let declared inside a for body (it sees a redeclaration on the
+        // second pass), so each row and aisle is built by its own function.
+        const rowAt = (y, dz) => {
+            let row = "";
+            for (let dx = -R; dx <= R; dx++) row += cell(dx, y, dz);
+            return row;
+        };
+        const aisleAt = (dz) => {
+            const result = [];
+            for (let y = 0; y < height; y++) result.push(rowAt(y, dz));
+            return result;
+        };
         const aisles = [];
-        for (let dz = -R; dz <= R; dz++) {
-            const rows = [];
-            for (let y = 0; y < height; y++) {
-                let row = "";
-                for (let dx = -R; dx <= R; dx++) row += cell(dx, y, dz);
-                rows.push(row);
-            }
-            aisles.push(rows);
-        }
+        for (let dz = -R; dz <= R; dz++) aisles.push(aisleAt(dz));
         let baseCells = 0;
-        aisles.forEach(rows => { baseCells += rows[0].split("C").length - 1; });
+        aisles.forEach(a => { baseCells += a[0].split("C").length - 1; });
         return {
             aisles: aisles,
             baseCells: baseCells,
