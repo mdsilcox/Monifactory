@@ -64,6 +64,9 @@ def material(item_id):
 def circuit_of(j):
     for e in entries(j, "inputs", "item"):
         c = e.get("content") or {}
+        # The dump wraps the circuit in a sized ingredient: {"type": "gtceu:sized", "ingredient": {...}}.
+        if c.get("type") == "gtceu:sized":
+            c = c.get("ingredient") or {}
         if c.get("type") == "gtceu:circuit":
             return c.get("configuration")
     return None
@@ -86,7 +89,8 @@ def check_mode(out, mode, rep):
     lane_off = sorted(r for r in off if LANE in r)
     rep.check("1. flag off: no star lifter recipes", not lane_off, ", ".join(lane_off[:5]))
 
-    lane = {rid: r["json"] for rid, r in on.items() if LANE in rid}
+    # The recipe type is on the dump record; the recipe json inside says "unknown".
+    lane = {rid: dict(r["json"], type=r.get("type")) for rid, r in on.items() if LANE in rid}
     lifts = {rid: j for rid, j in lane.items() if j.get("type") == "gtceu:star_lifter"}
     rep.check("2. one star lifter recipe per depth", len(lifts) == len(DEPTHS), ", ".join(sorted(lifts)))
     circuits = set()
