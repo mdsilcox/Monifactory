@@ -116,6 +116,9 @@ global.doFluxbore = packMode == "Normal" || packMode == "Hard";
 global.doHarderFluxBore = packMode == "Normal" || packMode == "Hard";
 global.doQuantumCoolant = packMode == "Hard" || packMode == "Expert";
 global.doHostileMicroverse = packMode == "Hard" || packMode == "Expert";
+// The fork's optional resource systems (void miner, space elevator, star lifter), on in every mode.
+// Off removes their recipes, bedrock ore deposits and quests; their blocks and items stay registered.
+global.doForkResources = true;
 
 
 // The !! is to cast the types into boolean since they got transformed into Java Objects from being globals
@@ -138,3 +141,4 @@ const doFluxbore = !!global.doFluxbore;
 const doHarderFluxBore = !!global.doHarderFluxBore;
 const doQuantumCoolant = !!global.doQuantumCoolant;
 const doHostileMicroverse = !!global.doHostileMicroverse;
+const doForkResources = !!global.doForkResources;

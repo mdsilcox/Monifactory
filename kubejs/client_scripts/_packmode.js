@@ -21,3 +21,4 @@ const doSteamAge = !!global.doSteamAge;
 const doStoneline = !!global.doStoneline;
 const doFluxbore = !!global.doFluxbore;
 const doHarderFluxBore = !!global.doHarderFluxBore;
+const doForkResources = !!global.doForkResources;

@@ -1,0 +1,296 @@
+"""The spec section 8 checks for the fork's resource systems, run on dumps from a throwaway server.
+
+    python checks.py <out dir> <mode> [<mode> ...]
+
+<out dir>/<mode>/{off,on}/ hold recipe_dump.json, vein_dump.json and world_dump.json from zz_forkres_dump.js
+with doForkResources off and on; <out dir>/base/<mode>.gtceu.yaml is the mode's gtceu.yaml on main. run.sh makes
+all of these. Exits 1 if any check fails. Standard library only.
+
+1. Nothing changed: every flag-off recipe exists unchanged with the flag on (ignoring list order and tag aliases;
+   GTM's recycling recipes compared on the recycled item only, see recipe_key).
+2. Never earlier: the progression tier model (fork/notes/progression/tools/tiers.py), run with the flag off and on
+   (deposits modeled at their minimum void miner tier): no item's first tier drops.
+3. Never the only source: every output of a new recipe or deposit is reachable with the flag off, unless it is one
+   of the fork's own new items (fork_ids.txt).
+4. No progression items: no new recipe or deposit outputs anything matching forbidden.txt.
+5. Bedrock fluids unchanged: fluid vein definitions are equal off and on, and infiniteBedrockOresFluids matches main.
+"""
+import json
+import os
+import pickle
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TIERS_PY = HERE.parent / "notes" / "progression" / "tools" / "tiers.py"
+TIERS = ["ulv", "lv", "mv", "hv", "ev", "iv", "luv", "zpm", "uv", "uhv", "uev", "uiv", "uxv", "opv", "max"]
+V = [8 * 4 ** i for i in range(15)]
+
+
+def patterns(name):
+    lines = (HERE / name).read_text(encoding="utf-8").splitlines()
+    return [re.compile(x.strip()) for x in lines if x.strip() and not x.lstrip().startswith("#")]
+
+
+MIN_RECIPES = 20000   # the pack loads about 69000; far fewer means the dump broke
+FORBIDDEN = patterns("forbidden.txt")
+FORK_IDS = patterns("fork_ids.txt")
+
+
+def load(d):
+    return {n: json.loads((d / f"{n}.json").read_text(encoding="utf-8"))
+            for n in ("recipe_dump", "vein_dump", "world_dump")}
+
+
+def canon(x):
+    return json.dumps(x, sort_keys=True)
+
+
+def normalized(x, tags):
+    """A recipe's JSON with what varies between two boots of the same pack taken out: list order, and which of
+    two equivalent tags an ingredient names (forge:dusts/quartz or forge:dusts/nether_quartz). Tags the dump
+    resolved become their sorted item ids."""
+    if isinstance(x, dict):
+        t = x.get("tag")
+        if isinstance(t, str) and len(x) <= 2 and t in tags:
+            return {"items": sorted(tags[t].split())}
+        return {k: normalized(v, tags) for k, v in x.items()}
+    if isinstance(x, list):
+        return sorted((normalized(v, tags) for v in x), key=canon)
+    return x
+
+
+def recipe_key(rec, tags):
+    """What check 1 compares. GTM's generated recycling recipes (category *_recycling) get their outputs from
+    material info that GTM works out differently on each boot: two boots with the flag off differed in about 200
+    of them (foundation.md, section 6), and the arc furnace's oxygen input scales with those amounts. For those only
+    the type, category and the recycled item count."""
+    j = rec["json"]
+    if str(j.get("category", "")).endswith("_recycling"):
+        j = {"type": j.get("type"), "category": j.get("category"), "items": (j.get("inputs") or {}).get("item")}
+    return canon(normalized(j, tags))
+
+
+def outputs_of(recipe_json):
+    """Item and fluid ids a recipe can output (GT outputs with chance 0 excluded), as i:/f: nodes."""
+    found = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            for k in ("item", "id"):
+                if isinstance(x.get(k), str) and ":" in x[k]:
+                    found.add("i:" + x[k])
+            if isinstance(x.get("fluid"), str):
+                found.add("f:" + x["fluid"])
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str) and re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_/.-]+", x):
+            found.add("i:" + x)
+
+    j = recipe_json
+    if "outputs" in j and isinstance(j["outputs"], dict):  # GT recipe
+        for kind in ("item", "fluid"):
+            for e in j["outputs"].get(kind, []):
+                if e.get("chance", 10000) != 0:
+                    walk(e.get("content"))
+        for kind in ("item", "fluid"):
+            for e in (j.get("tickOutputs") or {}).get(kind, []):
+                walk(e.get("content"))
+    else:
+        for k in ("result", "results", "output"):
+            if k in j:
+                walk(j[k])
+    return found
+
+
+def deposit_recipes(deposits):
+    """Synthetic GT recipes that make each deposit's ores at its minimum tier, with its controller as a catalyst."""
+    out = {}
+    for d in deposits:
+        tier = TIERS.index(d["minTier"])
+        for dim in d["dimensions"] or ["minecraft:overworld"]:
+            rid = f"forkres_deposit:{d['id']}@{dim}"
+            out[rid] = {"id": rid, "type": "gtceu:forkres_deposit", "json": {
+                "type": "gtceu:forkres_deposit", "duration": 1,
+                "inputs": {"item": [{"content": {"item": d["controller"]}, "chance": 0}]},
+                "outputs": {"item": [{"content": {"item": o}} for o in d["outputs"]]},
+                "tickInputs": {"eu": [{"content": V[tier]}]},
+                "recipeConditions": [{"type": "dimension", "dimension": dim}],
+            }}
+    return out
+
+
+def run_model(dump_dir):
+    env = dict(os.environ, NOPARTRECYCLE="1")
+    log = subprocess.run([sys.executable, str(TIERS_PY), str(dump_dir / "recipe_dump.json"), str(dump_dir / "model.pkl")],
+                         env=env, capture_output=True, text=True)
+    (dump_dir / "model.log").write_text(log.stdout + log.stderr, encoding="utf-8")
+    if log.returncode != 0:
+        raise RuntimeError(f"tiers.py failed on {dump_dir}:\n{log.stderr[-2000:]}")
+    with open(dump_dir / "model.pkl", "rb") as f:
+        return pickle.load(f)
+
+
+class Report:
+    def __init__(self):
+        self.lines, self.failed = [], False
+
+    def check(self, name, ok, detail):
+        self.failed |= not ok
+        self.lines.append(f"  [{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+    def note(self, text):
+        self.lines.append(f"         {text}")
+
+
+def first_tier_name(t):
+    return TIERS[t] if t is not None else "never"
+
+
+def check_mode(out, mode, rep):
+    off, on = load(out / mode / "off"), load(out / mode / "on")
+    rep.lines.append(f"\n== {mode} (pack mode {on['world_dump']['packMode']}; flag off={off['world_dump']['doForkResources']}, "
+                     f"on={on['world_dump']['doForkResources']})")
+    if off["world_dump"]["doForkResources"] or not on["world_dump"]["doForkResources"]:
+        rep.check("setup", False, "the off dump must have the flag off and the on dump on")
+        return
+    roff, ron = off["recipe_dump"]["recipes"], on["recipe_dump"]["recipes"]
+
+    # 0. The dumps are whole: an empty or partial dump would let every check below pass vacuously.
+    problems = []
+    for flag, d, recipes in (("off", off, roff), ("on", on, ron)):
+        failed = int(float(d["recipe_dump"].get("failed", 0)))
+        if len(recipes) < MIN_RECIPES:
+            problems.append(f"{flag}: only {len(recipes)} recipes (expected at least {MIN_RECIPES})")
+        if failed:
+            problems.append(f"{flag}: {failed} recipes failed to dump")
+        if not d["vein_dump"].get("veins"):
+            problems.append(f"{flag}: no GT ore veins")
+        if (out / mode / flag / "world_error.json").exists():
+            problems.append(f"{flag}: world dump error, see world_error.json")
+    rep.check("0 dumps complete", not problems,
+              "; ".join(problems) or f"{len(roff)} recipes off, {len(ron)} on, nothing failed to dump; "
+              f"{len(on['vein_dump']['veins'])} ore veins")
+    if problems:
+        return
+
+    # 1. Nothing changed.
+    missing = sorted(r for r in roff if r not in ron)
+    toff, ton = off["recipe_dump"].get("tags", {}), on["recipe_dump"].get("tags", {})
+    changed = sorted(r for r in roff if r in ron and recipe_key(roff[r], toff) != recipe_key(ron[r], ton))
+    new = sorted(r for r in ron if r not in roff)
+    rep.check("1 nothing changed", not missing and not changed,
+              f"{len(roff)} baseline recipes; {len(missing)} missing, {len(changed)} changed with the flag on; "
+              f"{len(new)} new")
+    recycling = sum(1 for r in roff.values() if str(r["json"].get("category", "")).endswith("_recycling"))
+    rep.note(f"{recycling} GTM recycling recipes compared on the recycled item only (amounts vary between boots)")
+    for r in (missing + changed)[:20]:
+        rep.note(("missing: " if r in missing else "changed: ") + r)
+    for r in new[:40]:
+        rep.note("new: " + r)
+
+    deposits = on["world_dump"]["deposits"]
+    untiered = [d["id"] for d in deposits if not d.get("minTier") or not d.get("controller")]
+    if untiered:
+        rep.check("2 never earlier", False, "deposits with no ForkResServer.depositMinTier entry: " + ", ".join(untiered))
+        return
+    if off["world_dump"]["deposits"]:
+        rep.note("deposits defined with the flag off: " + ", ".join(d["id"] for d in off["world_dump"]["deposits"]))
+
+    # 2. Never earlier: the tier model with the flag off and on.
+    model_on_dir = out / mode / "on_model"
+    model_on_dir.mkdir(exist_ok=True)
+    dump_on = dict(on["recipe_dump"])
+    dump_on["recipes"] = dict(ron, **deposit_recipes(deposits))
+    (model_on_dir / "recipe_dump.json").write_text(json.dumps(dump_on), encoding="utf-8")
+    (model_on_dir / "vein_dump.json").write_text(json.dumps(on["vein_dump"]), encoding="utf-8")
+    with ThreadPoolExecutor(2) as pool:
+        m_off, m_on = pool.map(run_model, [out / mode / "off", model_on_dir])
+    f_off, f_on = m_off["first"], m_on["first"]
+    earlier = sorted((n, f_off[n], f_on[n]) for n in f_off if n in f_on and f_on[n] < f_off[n])
+    rep.check("2 never earlier", not earlier,
+              f"{len(f_off)} items reached with the flag off, {len(f_on)} with it on; {len(earlier)} reached earlier")
+    for n, a, b in earlier[:20]:
+        rep.note(f"earlier: {n} {first_tier_name(a)} -> {first_tier_name(b)}")
+
+    # 3 and 4 look at what the new recipes and deposits output.
+    made = {}
+    for r in new:
+        for o in outputs_of(ron[r]["json"]):
+            made.setdefault(o, r)
+    for d in deposits:
+        for o in d["outputs"]:
+            made.setdefault("i:" + o, "deposit " + d["id"])
+    off_text = json.dumps(off["recipe_dump"])
+    only_new, fork_own = [], []
+    for o, src in sorted(made.items()):
+        if o in f_off:
+            continue
+        bare = o.split(":", 1)[1]
+        if f'"{bare}"' not in off_text and any(p.search(bare) for p in FORK_IDS):
+            fork_own.append(o)
+        else:
+            only_new.append((o, src))
+    rep.check("3 never the only source", not only_new,
+              f"{len(made)} outputs; {len(made) - len(only_new) - len(fork_own)} reachable with the flag off, "
+              f"{len(fork_own)} the fork's own new items, {len(only_new)} only from the fork")
+    for o, src in only_new[:20]:
+        rep.note(f"only from the fork: {o} (from {src})")
+    for o in fork_own[:20]:
+        rep.note(f"fork's own: {o}")
+
+    bad = sorted((o, src) for o, src in made.items() if any(p.search(o.split(":", 1)[1]) for p in FORBIDDEN))
+    rep.check("4 no progression items", not bad, f"{len(made)} outputs checked against {len(FORBIDDEN)} patterns")
+    for o, src in bad[:20]:
+        rep.note(f"forbidden: {o} (from {src})")
+
+    # 5. Bedrock fluids unchanged.
+    fv_off, fv_on = off["world_dump"]["fluidVeins"], on["world_dump"]["fluidVeins"]
+    base_yaml = (out / "base" / f"{mode}.gtceu.yaml").read_text(encoding="utf-8")
+    base_inf = re.search(r"^\s*infiniteBedrockOresFluids:\s*(\w+)", base_yaml, re.M).group(1) == "true"
+    cfg_off, cfg_on = off["world_dump"]["config"], on["world_dump"]["config"]
+    same = canon(fv_off) == canon(fv_on)
+    inf_ok = cfg_off["infiniteBedrockOresFluids"] == cfg_on["infiniteBedrockOresFluids"] == base_inf
+    rep.check("5 bedrock fluids unchanged", same and inf_ok,
+              f"{len(fv_off)} fluid veins, {'equal' if same else 'DIFFERENT'} off and on; infiniteBedrockOresFluids "
+              f"{cfg_on['infiniteBedrockOresFluids']} (main: {base_inf})")
+
+    # Not spec checks: facts worth seeing.
+    rep.note(f"doBedrockOres {cfg_on['doBedrockOres']}, bedrockOreDistance {cfg_on['bedrockOreDistance']}, "
+             f"drop prefix {cfg_on['bedrockOreDropTagPrefix']}; {len(deposits)} deposits")
+    casings = on["world_dump"].get("casingColors", {})
+    unknown = sorted(f"{cid} ({c['material']})" for cid, c in casings.items() if c["actual"] is None)
+    # Not in spec section 8, but a tier casing must be made of a real GT material (ForkRes.tierCasing can't check
+    # it: blocks register before materials).
+    rep.check("casing materials exist", not unknown,
+              f"{len(casings)} casings in casings.json" + (f"; unknown materials: {', '.join(unknown)}" if unknown else ""))
+    for cid, c in sorted(casings.items()):
+        if c["actual"] is not None and c["actual"].zfill(6) != c["expected"].upper():
+            rep.note(f"warning: casing {cid} is baked #{c['expected']} but {c['material']} is #{c['actual']} in game")
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    out = Path(sys.argv[1])
+    rep = Report()
+    for mode in sys.argv[2:]:
+        try:
+            check_mode(out, mode, rep)
+        except Exception as e:  # a broken dump is a failed run, not a pass
+            rep.check(f"{mode} run", False, f"{type(e).__name__}: {e}")
+    rep.lines.append("\nRESULT: " + ("FAIL" if rep.failed else "PASS"))
+    text = "\n".join(rep.lines).lstrip("\n")
+    (out / "report.txt").write_text(text + "\n", encoding="utf-8")
+    print(text)
+    sys.exit(1 if rep.failed else 0)
+
+
+if __name__ == "__main__":
+    main()

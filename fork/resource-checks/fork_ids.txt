@@ -1,0 +1,4 @@
+# The fork's own new items and fluids (machines, casings, module items, new materials): check 3 doesn't require
+# these to have a producer outside the fork, but only if no flag-off recipe mentions them. One regex per line,
+# matched against the id without its i:/f: prefix. Each system adds its own ids here.
+forkres
