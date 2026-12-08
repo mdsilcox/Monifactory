@@ -195,7 +195,7 @@
 		{
 			dependencies: ["B1660EF43C4B8CDE" "BF6AECADAFC53A9B"]
 			description: [
-				"The &6Space Pump Module&r draws gas down from orbit: &6Circuit 1&r helium-3 and helium, &6Circuit 2&r deuterium and hydrogen, &6Circuit 3&r neon, argon, krypton and xenon."
+				"The &6Space Pump Module&r draws gas down from orbit: &6Circuit 11&r helium-3 and helium, &6Circuit 12&r deuterium and hydrogen, &6Circuit 13&r neon, argon, krypton and xenon."
 				""
 				"Like freight, every module adds 2 parallels."
 			]

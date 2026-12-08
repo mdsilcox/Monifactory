@@ -13,7 +13,7 @@
   "forkres.space_elevator.tooltip.freight.1": "Brings back raw ores from a planet you hold a survey sample for. Burns rocket fuel.",
   "forkres.space_elevator.tooltip.freight.2": "Circuit 1 Mars, 2 Venus, 3 Mercury, 4 Glacio (Mk II). Each module adds 2 parallels.",
   "forkres.space_elevator.tooltip.pump.0": "Space elevator module: space pump.",
-  "forkres.space_elevator.tooltip.pump.1": "Circuit 1 helium-3 and helium, 2 deuterium and hydrogen, 3 noble gases. Each module adds 2 parallels.",
+  "forkres.space_elevator.tooltip.pump.1": "Circuit 11 helium-3 and helium, 12 deuterium and hydrogen, 13 noble gases. Each module adds 2 parallels.",
   "forkres.space_elevator.tooltip.sample.0": "Opens the space elevator's freight route to %s. Stays in the input bus.",
   "forkres.space_elevator.tooltip.sample.1": "Made from %s's own stone, so you have to go there first.",
   "forkres.space_elevator.planet.mars": "Mars",

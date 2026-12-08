@@ -67,7 +67,12 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
 
     private final int tier;
     private final Vector3f anchor;
-    private final Map<MetaMachine, float[]> runFades = new WeakHashMap<>();
+    /**
+     * Per machine: {run fade 0 to 1, waystation turns, hall ring turns, tether pulse climb (0 to 1 of a cycle)}.
+     * The turns and the climb advance by the run fade each frame, so they ease to a stop when the machine goes idle
+     * and start again where they left off, never jumping.
+     */
+    private final Map<MetaMachine, float[]> states = new WeakHashMap<>();
 
     public SpaceElevatorRender(int tier, Vector3f anchor) {
         this.tier = tier;
@@ -132,7 +137,8 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
     @Override
     protected void draw(RenderContext ctx) {
         MetaMachine machine = ctx.machine();
-        float run = stepRun(machine);
+        float[] state = step(machine);
+        float run = state[0];
         float topLocal = (float) (topWorldY(machine) - anchorWorld(machine).y);
         int module = moduleOf(ctx);
 
@@ -144,10 +150,10 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         drawWaystationHulls(ctx, tint);
 
         VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
-        drawTetherGlow(ctx, glow, topLocal, run);
+        drawTetherGlow(ctx, glow, topLocal, run, state[3]);
         drawNavLights(ctx, glow, topLocal);
-        drawWaystations(ctx, glow, run, module);
-        drawStationRings(ctx, glow, run, module);
+        drawWaystations(ctx, glow, run, module, state[1]);
+        drawStationRings(ctx, glow, run, module, state[2]);
         drawPodLights(ctx, glow, run, module);
     }
 
@@ -157,13 +163,20 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         return Mth.clamp(ctx.recipe().data.getInt("forkres_module"), 0, MODULE_COLORS.length - 1);
     }
 
-    /** Fades the running effects in and out separately from the always-on tether. */
-    private float stepRun(MetaMachine machine) {
-        float[] f = runFades.computeIfAbsent(machine, m -> new float[1]);
+    /**
+     * Fades the running effects in and out separately from the always-on tether, and advances the animations that
+     * only move while the machine runs.
+     */
+    private float[] step(MetaMachine machine) {
+        float[] f = states.computeIfAbsent(machine, m -> new float[4]);
         boolean running = machine instanceof IRecipeLogicMachine rlm && rlm.getRecipeLogic().isWorking();
-        float step = Minecraft.getInstance().getDeltaFrameTime() / fadeTicks();
-        f[0] = Mth.clamp(f[0] + (running ? step : -step), 0, 1);
-        return f[0];
+        float dt = Minecraft.getInstance().getDeltaFrameTime();
+        f[0] = Mth.clamp(f[0] + (running ? dt : -dt) / fadeTicks(), 0, 1);
+        float moving = dt * f[0];
+        f[1] = (f[1] + moving / WAYSTATION_PERIOD) % 1f;
+        f[2] = (f[2] + moving / RING_PERIOD) % 1f;
+        f[3] = (f[3] + moving / PULSE_PERIOD) % 1f;
+        return f;
     }
 
     private float tetherHalfWidth() {
@@ -183,18 +196,20 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         }
     }
 
-    // A faint core of light along the tether, brighter while running, with light pulses climbing it.
-    private void drawTetherGlow(RenderContext ctx, VertexConsumer vc, float topLocal, float run) {
+    // A faint core of light along the tether, brighter while running, with light pulses climbing it while it runs.
+    // Idle, only the steady core stays.
+    private void drawTetherGlow(RenderContext ctx, VertexConsumer vc, float topLocal, float run, float pulseCycle) {
         float core = 0.10f + 0.25f * run;
         Vector3f from = new Vector3f(0, COLUMN_TOP - 11, 0); // from the hall floor, up through the frame column
         Vector3f to = new Vector3f(0, Math.min(topLocal, 260), 0);
         RenderKit.beam(ctx, vc, from, to, tetherHalfWidth() * 2.2f, TETHER_GLOW, TETHER_GLOW, core, 0);
+        if (run <= 0) return;
         int pulses = ctx.byLod(10, 6, 3);
-        // A fixed speed (220 blocks in 440 ticks); only the brightness follows the run fade.
-        float climb = phase(ctx, PULSE_PERIOD) * 220f;
+        // 220 blocks a cycle at full speed; the climb eases in and out with the run fade (see step).
+        float climb = pulseCycle * 220f;
         for (int i = 0; i < pulses; i++) {
             float y = COLUMN_TOP + ((climb + i * 37f) % 220f);
-            float a = (0.25f + 0.45f * run) * (1 - y / 240f);
+            float a = 0.7f * run * (1 - y / 240f);
             RenderKit.glow(ctx, vc, 0, y, 0, 0.6f + 0.3f * tier, TETHER_GLOW, a, 8);
         }
     }
@@ -221,14 +236,14 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         }
     }
 
-    // Waystation lights: a ring of light around each hub, with spokes.
-    private void drawWaystations(RenderContext ctx, VertexConsumer glow, float run, int module) {
+    // Waystation lights: a ring of light around each hub, with spokes. They turn only while the machine runs.
+    private void drawWaystations(RenderContext ctx, VertexConsumer glow, float run, int module, float turns) {
         int ringSeg = ctx.byLod(64, 40, 24);
         for (int s = 0; s < tier; s++) {
             float y = waystationY(s);
             float radius = 3.5f + 1.5f * tier - s;
             int color = module < 0 ? TETHER_GLOW : MODULE_COLORS[module];
-            float turn = phase(ctx, WAYSTATION_PERIOD) * Mth.TWO_PI * (s % 2 == 0 ? 1 : -1);
+            float turn = turns * Mth.TWO_PI * (s % 2 == 0 ? 1 : -1);
             Quaternionf spin = new Quaternionf().rotateY(turn);
             Matrix4f pose = new Matrix4f(ctx.pose()).translate(0, y, 0);
             ringAt(ctx, glow, pose, spin, radius, 0.6f, RenderKit.mix(TETHER_GLOW, color, run),
@@ -245,7 +260,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
 
     // Station rings in the hall: one per module set (and a third outer ring on Mk II). Idle they are faint;
     // the running module's ring brightens, turns and carries a light per tier.
-    private void drawStationRings(RenderContext ctx, VertexConsumer vc, float run, int module) {
+    private void drawStationRings(RenderContext ctx, VertexConsumer vc, float run, int module, float turns) {
         int seg = ctx.byLod(56, 32, 16);
         int rings = tier >= 2 ? 3 : 2;
         for (int i = 0; i < rings; i++) {
@@ -254,8 +269,8 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
             float level = active ? run : 0;
             float radius = 2.5f + 0.75f * i; // clears the 3x3 anchor column (corners at 2.12)
             float y = i == 2 ? 3.6f : 0.5f; // Mk II's third ring floats around the collar above the roof
-            // Only the running module's ring turns; it turns at a fixed rate and fades in, never speeds up.
-            float turn = active ? phase(ctx, RING_PERIOD) * Mth.TWO_PI * (i % 2 == 0 ? 1 : -1) : 0;
+            // Only the running module's ring turns, and only while the machine runs (see step).
+            float turn = active ? turns * Mth.TWO_PI * (i % 2 == 0 ? 1 : -1) : 0;
             Quaternionf spin = new Quaternionf().rotateY(turn);
             Matrix4f pose = new Matrix4f(ctx.pose()).translate(0, y, 0);
             ringAt(ctx, vc, pose, spin, radius, 0.35f, color, 0.08f + 0.5f * level, seg);

@@ -51,14 +51,28 @@ global.forkresElevatorRates = {
     pump: {
         /** Seconds per run. */
         seconds: 10,
-        /** Gas sets: circuit, tier, voltage, fluids per run (mB) and render colors. */
+        /**
+         * Gas sets: circuit, tier, voltage, fluids per run (mB) and render colors. Circuits 11 to 13 so a bus holding
+         * both modules never matches a freight route (circuits 1 to 4).
+         *
+         * Balance: a run costs 30720 EU/t for 200 ticks, 6,144,000 EU. It needs no input, so per EU it must be no better
+         * than the cheapest route on main for each headline gas. Whole chains from main's dump, with every EU of the
+         * chain charged to that one gas (gas collector, vacuum freezer and distillation tower included):
+         *   helium-3:   helium separation centrifuge ~2,880 EU/mB (nether air chain ~3,120). 1500 here: 4,096.
+         *   deuterium:  hydrogen separation centrifuge ~81 EU/mB (ender air chain ~940). 2000 here: 3,072.
+         *   neon:       nether air chain ~15,600 EU/mB. 250 here: 24,576.
+         *   argon:      liquid air chain ~2,910 EU/mB. 1000 here: 6,144.
+         *   krypton and xenon together: ender air chain ~23,550 EU/mB. 125 + 125 here: 24,576.
+         * Helium and hydrogen ride along: both are far cheaper elsewhere (monazite, electrolysis).
+         * Parallels multiply EU and output alike, so 32 Mk II parallels give 4.8 B/s of helium-3 for ~983k EU/t.
+         */
         sets: [
-            { name: "helium", circuit: 1, tier: 1, voltage: "luv", colors: [0xFFF2B0, 0xFFFFFF],
-                fluids: [["helium_3", 2000], ["helium", 4000]] },
-            { name: "hydrogen", circuit: 2, tier: 1, voltage: "luv", colors: [0xA0C8FF, 0xE0F0FF],
+            { name: "helium", circuit: 11, tier: 1, voltage: "luv", colors: [0xFFF2B0, 0xFFFFFF],
+                fluids: [["helium_3", 1500], ["helium", 2000]] },
+            { name: "hydrogen", circuit: 12, tier: 1, voltage: "luv", colors: [0xA0C8FF, 0xE0F0FF],
                 fluids: [["deuterium", 2000], ["hydrogen", 4000]] },
-            { name: "noble", circuit: 3, tier: 1, voltage: "luv", colors: [0xFF5A2A, 0x9F7FFF, 0x7FD4FF],
-                fluids: [["neon", 1000], ["argon", 1000], ["krypton", 500], ["xenon", 250]] },
+            { name: "noble", circuit: 13, tier: 1, voltage: "luv", colors: [0xFF5A2A, 0x9F7FFF, 0x7FD4FF],
+                fluids: [["neon", 250], ["argon", 1000], ["krypton", 125], ["xenon", 125]] },
         ],
     },
 };
