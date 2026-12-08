@@ -85,13 +85,10 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private static final float[] DISC_COS = new float[DISC_SEGMENTS + 1], DISC_SIN = new float[DISC_SEGMENTS + 1];
     /** How far toward the camera the disc sits, as a share of its radius: where the sphere's face would be. */
     private static final float DISC_FORWARD = 0.6f;
-    /**
-     * Convection cells: rim points per cap, floats per cell (center then rim, x y z each), and the facing at which a
-     * cell starts to show and is fully shown. A cap fading in at facing 0.5 has its rim at facing 0.29 or more, so
-     * it stays inside the body's silhouette.
-     */
-    private static final int CELL_RIM = 6, CELL_FLOATS = 3 * (1 + CELL_RIM);
-    private static final float CELL_FROM = 0.5f, CELL_FULL = 0.7f;
+    /** Convection cells: floats per cell (its center's x y z, then the cosine of its angular radius). */
+    private static final int CELL_FLOATS = 4;
+    /** The near body's sphere: fine enough that the cells shaded into its vertices read as soft round patches. */
+    private static final int BODY_LAT = 24, BODY_LON = 36;
 
     static {
         for (int i = 0; i < DISC_R.length; i++) DISC_MU[i] = (float) Math.sqrt(1 - DISC_R[i] * DISC_R[i]);
@@ -108,8 +105,10 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private final List<Vector3f> nodes = new ArrayList<>();
     /** Points spread evenly over the unit sphere, for the boiling surface. */
     private final Vector3f[] granules = new Vector3f[GRANULES];
-    /** The convection cells' caps on the unit sphere, one per even granule, built once (see CELL_FLOATS). */
+    /** The convection cells on the unit sphere, one per even granule, built once (see CELL_FLOATS). */
     private final float[] cells = new float[GRANULES / 2 * CELL_FLOATS];
+    /** This frame's cells, spun and culled to those on the face (x y z, edge cosine, strength), reused. */
+    private final float[] liveCells = new float[GRANULES / 2 * 5];
     /** Per machine: 0 idle to 1 running, for the cross-fade between the dormant and live looks. */
     private final Map<MetaMachine, float[]> runs = new WeakHashMap<>();
 
@@ -135,25 +134,13 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
             float r = Mth.sqrt(1 - y * y);
             granules[i] = new Vector3f(Mth.cos(golden * i) * r, y, Mth.sin(golden * i) * r);
         }
-        // Each cell: a cap of angular radius 0.13 to 0.21 round an even granule, its rim on the unit sphere.
+        // Each cell: a soft patch of angular radius 0.21 to 0.34 round an even granule.
         for (int i = 0, c = 0; i < GRANULES; i += 2, c += CELL_FLOATS) {
             Vector3f g = granules[i];
-            Vector3f t1 = new Vector3f(g).cross(Math.abs(g.y) > 0.9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0))
-                    .normalize();
-            Vector3f t2 = new Vector3f(g).cross(t1).normalize();
-            float size = 0.13f + 0.08f * hash(i + 7);
-            float ca = Mth.cos(size), sa = Mth.sin(size);
             cells[c] = g.x;
             cells[c + 1] = g.y;
             cells[c + 2] = g.z;
-            for (int k = 0; k < CELL_RIM; k++) {
-                float th = Mth.TWO_PI * k / CELL_RIM;
-                Vector3f p = new Vector3f(g).mul(ca)
-                        .add(new Vector3f(t1).mul(Mth.cos(th) * sa)).add(new Vector3f(t2).mul(Mth.sin(th) * sa));
-                cells[c + 3 + 3 * k] = p.x;
-                cells[c + 4 + 3 * k] = p.y;
-                cells[c + 5 + 3 * k] = p.z;
-            }
+            cells[c + 3] = Mth.cos(0.21f + 0.13f * hash(i + 7));
         }
     }
 
@@ -278,16 +265,15 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         // The body first: a solid ball, so the star has a surface and hides the far side of its streams. Hot and
         // nearly white where it faces the camera, falling off to a deep limb. Up close a sphere; beyond that a flat
         // disc shaded the same way, set forward toward the camera like the sphere's face so it hides the glows
-        // behind it the same way, at a fraction of the cost. Dark convection cells lie on the sphere's surface,
-        // still in the solid pass. Asking the buffer source for another render type ends this one's batch, so no
-        // consumer is kept across types.
+        // behind it the same way, at a fraction of the cost. Up close, dark convection cells are shaded into the
+        // sphere's own colors (see StarLifterCells). Asking the buffer source for another render type ends this
+        // one's batch, so no consumer is kept across types.
         int core = RenderKit.brighten(ctx.color(0), 0.82f);
         int limb = RenderKit.mix(ctx.color(1), 0x000000, 0.35f);
         float alpha = 0.97f * ctx.fade();
         VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
         if (ctx.lod() == 0) {
-            drawSphere(ctx, tint, s * 0.98f, 16, 24, core, limb, alpha);
-            drawCells(ctx, tint, s, limb);
+            drawBody(ctx, tint, s * 0.98f, core, limb, alpha);
         } else {
             drawDisc(ctx, tint, s * 0.98f, core, limb, alpha);
         }
@@ -311,20 +297,46 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     }
 
     /**
-     * The star's surface as a sphere with limb darkening, so it reads as a ball. The unit vertices are built once
-     * per resolution; each frame only shades and places them.
+     * The star's surface up close: a sphere with limb darkening, so it reads as a ball, and dark convection cells
+     * drifting with the star's spin shaded into its vertex colors (light added on a near-white face would not
+     * show, and caps drawn over it could be sorted ahead of the face and punch holes in it). Only cells on the face
+     * turned to the camera are kept, and only vertices on that face are tested against them. The unit vertices are
+     * built once; each frame only shades and places them.
      */
-    private static void drawSphere(RenderContext ctx, VertexConsumer vc, float radius, int lat, int lon, int core,
-                                   int limb, float alpha) {
+    private void drawBody(RenderContext ctx, VertexConsumer vc, float radius, int core, int limb, float alpha) {
         if (alpha <= 0.002f) return;
-        float[] v = unitSphere(lat, lon);
         Vector3f view = ctx.viewDir();
+        float spin = turn(ctx, 1571);
+        float cs = Mth.cos(spin), sn = Mth.sin(spin);
+        int live = 0;
+        for (int c = 0; c < cells.length; c += CELL_FLOATS) {
+            float cx = cells[c] * cs - cells[c + 2] * sn, cz = cells[c] * sn + cells[c + 2] * cs, cy = cells[c + 1];
+            float strength = StarLifterCells.MAX_DARKEN
+                    * StarLifterCells.facingFade(-(cx * view.x + cy * view.y + cz * view.z));
+            if (strength <= 0.002f) continue;
+            liveCells[live++] = cx;
+            liveCells[live++] = cy;
+            liveCells[live++] = cz;
+            liveCells[live++] = cells[c + 3];
+            liveCells[live++] = strength;
+        }
+        int dark = RenderKit.mix(limb, 0x000000, 0.25f);
+        float[] v = unitSphere(BODY_LAT, BODY_LON);
         Matrix4f pose = ctx.pose();
         for (int k = 0; k < v.length; k += 3) {
             float x = v[k], y = v[k + 1], z = v[k + 2];
             float mu = Math.max(0, -(x * view.x + y * view.y + z * view.z));
-            RenderKit.vertex(vc, pose, x * radius, y * radius, z * radius, RenderKit.mix(limb, core, limbShade(mu)),
-                    alpha);
+            int rgb = RenderKit.mix(limb, core, limbShade(mu));
+            if (mu > 0) {
+                float darken = 0;
+                for (int c = 0; c < live; c += 5) {
+                    float w = StarLifterCells.weight(x * liveCells[c] + y * liveCells[c + 1] + z * liveCells[c + 2],
+                            liveCells[c + 3]);
+                    darken = Math.max(darken, w * liveCells[c + 4]);
+                }
+                if (darken > 0) rgb = RenderKit.mix(rgb, dark, darken);
+            }
+            RenderKit.vertex(vc, pose, x * radius, y * radius, z * radius, rgb, alpha);
         }
     }
 
@@ -392,36 +404,6 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         }
     }
 
-    /**
-     * Convection cells: soft dark patches drifting with the star's spin over the face turned to the camera, drawn
-     * in the solid pass so they darken the hot surface (light added on a near-white face would not show). Each is a
-     * small cap lying on the sphere just above the body, so none sticks out past the edge or sinks into the ball.
-     * They fade in and out well inside the rim, so they never pop. Near detail only.
-     */
-    private void drawCells(RenderContext ctx, VertexConsumer tint, float s, int limb) {
-        float spin = turn(ctx, 1571);
-        float cs = Mth.cos(spin), sn = Mth.sin(spin);
-        Vector3f view = ctx.viewDir();
-        Matrix4f pose = ctx.pose();
-        int dark = RenderKit.mix(limb, 0x000000, 0.25f);
-        float radius = s * 1.004f;
-        for (int c = 0; c < cells.length; c += CELL_FLOATS) {
-            float cx = cells[c] * cs - cells[c + 2] * sn, cz = cells[c] * sn + cells[c + 2] * cs, cy = cells[c + 1];
-            float facing = -(cx * view.x + cy * view.y + cz * view.z);
-            if (facing < CELL_FROM) continue;
-            float alpha = 0.45f * Mth.clamp((facing - CELL_FROM) / (CELL_FULL - CELL_FROM), 0, 1) * ctx.fade();
-            for (int k = 0; k < CELL_RIM; k++) {
-                int a = c + 3 + 3 * k, b = c + 3 + 3 * ((k + 1) % CELL_RIM);
-                RenderKit.vertex(tint, pose, cx * radius, cy * radius, cz * radius, dark, alpha);
-                RenderKit.vertex(tint, pose, cx * radius, cy * radius, cz * radius, dark, alpha);
-                RenderKit.vertex(tint, pose, (cells[a] * cs - cells[a + 2] * sn) * radius, cells[a + 1] * radius,
-                        (cells[a] * sn + cells[a + 2] * cs) * radius, dark, 0);
-                RenderKit.vertex(tint, pose, (cells[b] * cs - cells[b + 2] * sn) * radius, cells[b + 1] * radius,
-                        (cells[b] * sn + cells[b + 2] * cs) * radius, dark, 0);
-            }
-        }
-    }
-
     /** Unit sphere vertices for {@code lat} x {@code lon} quads, 4 vertices each, built on first use. */
     private static float[] unitSphere(int lat, int lon) {
         return SPHERES.computeIfAbsent(((long) lat << 32) | lon, key -> {
@@ -481,7 +463,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
                     RenderKit.brighten(star, 0.4f), corona, 0.35f * fade, 0);
         }
 
-        // The boiling surface: bright granules between the dark cells (drawCells), flickering and drifting with the
+        // The boiling surface: bright granules between the dark cells (drawBody), flickering and drifting with the
         // star's spin. Near detail only: from further off they blur into the face.
         if (ctx.lod() == 0) {
             float spin = turn(ctx, 1571);

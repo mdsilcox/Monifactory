@@ -83,6 +83,9 @@ Even when copied in, it does nothing unless `kubejs\config\forkres_dev.json` exi
    | `use: [x, y, z]` | right click the block there, for example a controller to open its screen |
    | `shot: "name"`, `shotDelay: ticks` | save `screenshots\name.png` after `shotDelay` ticks (default 6) |
    | `fps: n` | sample the FPS counter once a second, `n` times; the out file gets `fps: [...]` |
+   | `emiFind: "text"` | list up to 16 EMI recipe ids containing the text, with their categories, as `emiFound` |
+   | `emiRecipe: "id"` | open that EMI recipe page (pair with `shot` and a `shotDelay` of about 20) |
+   | `emiItem: "id"`, `emiMode: "uses"` | open the item's EMI recipes (or uses), for example a controller's preview |
 
    A shot from the console: `tp` the camera, wait a few seconds, then write
    `{"seq": 12, "closeScreen": true, "hideGui": true, "shot": "e3-mk2-running-near", "fps": 10}` and wait for

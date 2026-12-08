@@ -12,7 +12,7 @@
  * name is declared at the top of its function.
  */
 let CapMinecraft, CapScreenshot, CapConnectScreen, CapTitleScreen, CapServerAddress, CapServerData;
-let CapHit, CapVec3, CapBlockPos, CapDirection, CapHand;
+let CapHit, CapVec3, CapBlockPos, CapDirection, CapHand, CapEmiApi, CapEmiStack, CapLocation;
 const capState = { tick: 0, seq: -1, samples: [], left: 0, out: {}, shot: null, shotAt: 0 };
 const capWrite = () => JsonIO.write("kubejs/config/forkres_capture_out.json", capState.out);
 if (global.forkResDev && Platform.isClientEnvironment()) {
@@ -27,8 +27,11 @@ if (global.forkResDev && Platform.isClientEnvironment()) {
     CapBlockPos = Java.loadClass("net.minecraft.core.BlockPos");
     CapDirection = Java.loadClass("net.minecraft.core.Direction");
     CapHand = Java.loadClass("net.minecraft.world.InteractionHand");
+    CapEmiApi = Java.loadClass("dev.emi.emi.api.EmiApi");
+    CapEmiStack = Java.loadClass("dev.emi.emi.api.stack.EmiStack");
+    CapLocation = Java.loadClass("net.minecraft.resources.ResourceLocation");
     ForgeEvents.onEvent("net.minecraftforge.event.TickEvent$ClientTickEvent", event => {
-        let mc, cmd, u, pos;
+        let mc, cmd, u, pos, rec, found;
         if (`${event.phase}` != "END") return;
         capState.tick++;
         mc = CapMinecraft.getInstance();
@@ -83,6 +86,25 @@ if (global.forkResDev && Platform.isClientEnvironment()) {
             pos = new CapBlockPos(Number(u[0]), Number(u[1]), Number(u[2]));
             capState.out.use = `${mc.gameMode.useItemOn(mc.player, CapHand.MAIN_HAND,
                 new CapHit(new CapVec3(Number(u[0]) + 0.5, Number(u[1]) + 0.5, Number(u[2])), CapDirection.NORTH, pos, false))}`;
+        }
+        // EMI: list recipe ids containing a string, open one recipe by id, or open an item's recipes or uses.
+        if (cmd.emiFind) {
+            found = [];
+            CapEmiApi.getRecipeManager().getRecipes().forEach(r => {
+                if (found.length < 16 && r.getId() != null && `${r.getId()}`.indexOf(`${cmd.emiFind}`) >= 0)
+                    found.push(`${r.getId()} [${r.getCategory().getId()}]`);
+            });
+            capState.out.emiFound = found;
+        }
+        if (cmd.emiRecipe) {
+            rec = CapEmiApi.getRecipeManager().getRecipe(new CapLocation(`${cmd.emiRecipe}`));
+            if (rec != null) CapEmiApi.displayRecipe(rec);
+            capState.out.emi = rec == null ? `no recipe ${cmd.emiRecipe}` : `${rec.getId()}`;
+        }
+        if (cmd.emiItem) {
+            if (cmd.emiMode == "uses") CapEmiApi.displayUses(CapEmiStack.of(Item.of(`${cmd.emiItem}`)));
+            else CapEmiApi.displayRecipes(CapEmiStack.of(Item.of(`${cmd.emiItem}`)));
+            capState.out.emi = `${cmd.emiMode == "uses" ? "uses" : "recipes"} of ${cmd.emiItem}`;
         }
         if (cmd.shot) {
             capState.shot = `${cmd.shot}`;

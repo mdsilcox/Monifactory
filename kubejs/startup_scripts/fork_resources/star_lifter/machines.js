@@ -38,11 +38,14 @@ const starLifterModifier = (tier) => (machine, recipe) => {
 };
 
 GTCEuStartupEvents.registry("gtceu:machine", event => {
-    // EMI: each star lifter recipe says which depth it lifts from and which tier it needs.
+    // EMI: each star lifter recipe says which depth it lifts from and which tier it needs. GregTech draws the
+    // Mercury orbit marker at the bottom right of the page, so these lines stay short and an empty last line
+    // leaves the marker a row to itself.
     GTRecipeTypes.get("star_lifter")
         .addDataInfo(data => LocalizationUtils.format(`forkres.star_lifter.emi.depth.${data.getInt("forkres_depth")}`))
         .addDataInfo(data => LocalizationUtils.format(data.getInt("forkres_min_tier") >= 2 ?
-            "forkres.star_lifter.emi.needs_mk2" : "forkres.star_lifter.emi.needs_mk1"));
+            "forkres.star_lifter.emi.needs_mk2" : "forkres.star_lifter.emi.needs_mk1"))
+        .addDataInfo(data => "");
 
     [1, 2].forEach(tier => {
         const t = StarLifterConstants.tiers[tier];
