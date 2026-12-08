@@ -8,7 +8,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 |---|---|---|---|---|
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted locally and on origin | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
-| E1 void miner | first pass at 57731a10; queued for harness and in-game testing | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E1 void miner | 1b9b6c17 (main merged, ctx.phase); queued for harness and in-game testing | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | 69a3c627 (main merged, ctx.phase); in-game testing and baseline run | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | none |
 | E3 star lifter | 5f58370d (ctx.phase build); `--baseline main` PASS, 0 ungated; queued for 25-minute in-game recheck | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
 
@@ -23,7 +23,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 | Minecraft client (this PC) | E2: in-game test, screenshots, then `run.ps1 --baseline main` | 2026-12-07 |
 | `ssh dev` | free | |
 
-Queue for the slot: E1 (harness, then `--serve` plus `forkres-test-e1`, long) and E3 (scripted 25-minute recheck at 5f58370d). When E2 frees it: E3 first if E1 is not ready right then, else E1 then E3.
+Queue for the slot: after E2, E3 (scripted 25-minute recheck at 5f58370d), then E1 (harness, then `--serve` plus `forkres-test-e1`, long). Short job first so the E3 gate can start.
 
 ## Decisions (coordinator, within the spec)
 
