@@ -9,7 +9,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted locally and on origin | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E0.2 casing color and crash fix | merged into `main` (8ec53928) | same as E0 | deleted locally and on origin | Rules 9, Clarity 9, Perf 9, Code 8, PASS |
-| E1 void miner | resubmitted at 01ab0194 after gate 1 (prospector warms region centers; proof in a fresh world 5 chunks from center); second gate running | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | V8 T9 R10 B8 P8 C7 Perf9 Code9, FAIL (1st) |
+| E1 void miner | merged into `main` (af2934f4); small polish round (`fork-res/e1-polish`: login and dimension change warmup, comments, README, EMI wording, dev_capture fix) before final verification | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | deleted locally and on origin (`../wt-e1` detached) | V8 T9 R10 B8 P8 C8 Perf9 Code9, PASS (2nd) |
 | E2 space elevator | merged into `main` (90f01112); idle freeze and checks-only rerun verified by coordinator | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | deleted locally and on origin (`../wt-e2` detached) | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
 | E3 star lifter | merged into `main` (c1b3b324) after the reshoot on 46819620 (clean star body, brighter idle cage); Rhino gotchas added to AGENTS.md | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | deleted locally and on origin (`../wt-e3` detached) | V8 T8 R10 B8 P8 C9 Perf8 Code9, PASS (2nd) |
 
@@ -69,13 +69,15 @@ After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (see the
 
 - Optional harness polish (non-blocking, from the E0.2 review): print "all checks ran: stopped after <check>" at the three early returns; assert no warning in the numeric-color self-test; check exit codes in the self-test; delete `report.txt` before the `--baseline` guards in `run.sh`; pin `--checks-only` to the tree that produced the dumps. Note in `foundation.md` that `--selftest` needs dumps from a clean `main` boot (on a lane's dumps its check 3 cases go BAD from the same `fork_ids.txt` mismatch).
 
-- Rhino gotchas from E3 to add to `AGENTS.md` after the lanes merge (coordinator): no `const` or `let` inside nested blocks of callbacks Rhino calls repeatedly, `Math.SQRT2` is undefined, read the dimension with `level.getDimension()`.
+- Rhino gotchas from E3: added to `AGENTS.md` (41491171).
+- Void miner balance notes (E1 gate 1): power follows the deposit's tier, not the Mk, so high Mks on low deposits are cheap; drill head wear ignores parallels, so mode 3 makes mode 2 close to useless.
 - Owner balance pass in play: each system's `constants.js`.
 
 - The companion mod jar is not in the import zip. After the first lane ships, run `fork\mod\build.ps1 -Install "$env:APPDATA\PolyMC\instances\monifactory-fork\minecraft"` (owner's instance: the owner runs it).
 
 ## Log
 
+- 2026-12-08: E1 gate 2 PASS at 01ab0194 (Clarity 8: prospector warmup verified against GTM bytecode). Merged as af2934f4; all four lanes are on `main`. Polish round requested from E1, then final verification.
 - 2026-12-08: E1 gate 1 FAIL (Clarity 7). Required: GT prospector reads empty until a region center is read. Also asked: Mercury text, EMI base, narrow fork_ids regex, flag-later note. Details in the evidence folder `e1-gate1.md`.
 - 2026-12-08: E1 submitted at 5489cf07; gate started. E1 findings for follow-up: E3's `fork/test-instance/dev_capture.js:105` `EmiStack.of` is ambiguous in Rhino (crashes on `emiItem`); reboot `--serve` after a merge or the client crashes on new registry entries; PolyMC skips an `instance.cfg` with CRLF.
 - 2026-12-08: E3 merged as c1b3b324 (second gate PASS at 93e98b47; reshoot at 46819620 checked by coordinator: no dark flecks in 4x zooms, idle ember disc and cage visible; eslint clean). E1 told to merge main.
