@@ -48,8 +48,8 @@ const VoidMiner = {
 
     /**
      * Every deposit: id (under kubejs:), dimension, the Mk it needs, weight (how often it is picked among its
-     * dimension's deposits) and its ores with their weights. Names are in client_scripts/fork_resources/void_miner/
-     * lang.js, keyed by id; keep the Mk there in step. A deposit's Mk never lets an ore arrive
+     * dimension's deposits) and its ores with their weights. Names are in assets/forkres_void_miner/lang/
+     * en_us.json, keyed by id; keep the Mk there in step. A deposit's Mk never lets an ore arrive
      * earlier than it does today (spec rule 2, harness check 2): Mk I deposits hold only ores a player has by HV,
      * the tungsten deposit waits for Mk II, and Mercury's platinum and thorium for Mk III.
      */

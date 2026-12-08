@@ -19,7 +19,8 @@ if (doForkResources) {
                 .inputFluids(`gtceu:drilling_fluid ${VoidMiner.DRILLING_FLUID}`)
                 .EUt(GTValues.VA[GTValues.HV])
                 .duration(VoidMiner.DURATION)
-                .addData("forkres_mode", parseInt(n));
+                .addData("forkres_mode", parseInt(n))
+                .addData("forkres_boost", Math.round(mode.boost * 100));
             if (mode.coolant > 0) r.inputFluids(`${VoidMiner.COOLANT} ${mode.coolant}`);
             if (mode.drillHead) r.chancedInput(VoidMiner.DRILL_HEAD, VoidMiner.DRILL_HEAD_WEAR, 0);
         });
