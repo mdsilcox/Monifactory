@@ -17,7 +17,7 @@ One Minecraft client on this PC at a time, one user of `ssh dev` at a time. Exec
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | free | |
+| Minecraft client (this PC) | E0: local Docker server for the harness, then PolyMC `forkres-test-e0` | 2026-12-07 |
 | `ssh dev` | free | |
 
 ## Decisions (coordinator, within the spec)
