@@ -10,7 +10,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E0.2 casing color and crash fix | merged into `main` (8ec53928) | same as E0 | deleted locally and on origin | Rules 9, Clarity 9, Perf 9, Code 8, PASS |
 | E1 void miner | `--baseline` run done (1 KubeJS error line per flag-on boot, fixing offline); queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
-| E2 space elevator | gate PASS at a2d9894b; fixes at 09c29d4e (pump circuits 11 to 13, pump rebalanced per EU, idle freeze; lang key kept, it is the recipe type title); full `--baseline` dumps done (0 KubeJS errors), idle freeze confirmed in game; merging main and rerunning `--checks-only` | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
+| E2 space elevator | merged into `main` (90f01112); idle freeze and checks-only rerun verified by coordinator | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | deleted locally and on origin (`../wt-e2` detached) | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
 | E3 star lifter | gate FAIL at 5f58370d on Visuals 7; all five fixes at 10ad5e12 (dormant ember, ray clamp, hot star body, LOD 16/48, middle depth 8000 mB and 62 units per 1000 mB); queued for slot | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
@@ -59,6 +59,10 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 - None open. (The app refuses to start sessions from automated turns; the owner started E1 to E3 from cards on 2026-12-07.)
 
+## Final verification plan
+
+After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (pre-lane main, so all three systems together are compared with the pack before them; lane dumps were booted separately, so this catches interactions), then one boot per pack mode with clean logs, then the report to the owner.
+
 ## Notes for the owner at the end
 
 - Optional harness polish (non-blocking, from the E0.2 review): print "all checks ran: stopped after <check>" at the three early returns; assert no warning in the numeric-color self-test; check exit codes in the self-test; delete `report.txt` before the `--baseline` guards in `run.sh`; pin `--checks-only` to the tree that produced the dumps. Note in `foundation.md` that `--selftest` needs dumps from a clean `main` boot (on a lane's dumps its check 3 cases go BAD from the same `fork_ids.txt` mismatch).
@@ -70,6 +74,7 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Log
 
+- 2026-12-08: E2 merged as 90f01112 (checks-only rerun on 8ec53928 dumps: all PASS except the 6 accepted plunger recipes; 0 KubeJS errors in 9 boots).
 - 2026-12-08: E0.2 gate PASS; merged as 8ec53928; lanes told to merge main.
 - 2026-12-07: E0.1 gate PASS; merged as 0eed3309; lanes told to merge main.
 - 2026-12-07: Owner started E1, E2, E3.
