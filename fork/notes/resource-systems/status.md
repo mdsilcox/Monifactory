@@ -6,25 +6,31 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 
 | Lane | State | Session | Branch | Last score |
 |---|---|---|---|---|
-| E0 foundation | submitted at 32238c31; coordinator gate review running | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | `fork-res/e0-foundation` in `../wt-e0` | none yet |
-| E1 void miner | waiting on E0 merge | none | none | none |
-| E2 space elevator | waiting on E0 merge | none | none | none |
-| E3 star lifter | waiting on E0 merge | none | none | none |
+| E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted on origin; local deleted once wt-e0 switches | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
+| E0.1 harness follow-up | in progress (assigned to the E0 session) | same as E0 | `fork-res/e0-1-harness` in `../wt-e0` | none yet |
+| E1 void miner | proposed, waiting for the owner to start the card (task_a7076dac) | none | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E2 space elevator | proposed, waiting for the owner to start the card (task_6cda1680) | none | `fork-res/e2-space-elevator` in `../wt-e2` | none |
+| E3 star lifter | proposed, waiting for the owner to start the card (task_ed0cd519) | none | `fork-res/e3-star-lifter` in `../wt-e3` | none |
+
+E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`.
 
 ## Machine schedule
 
-One Minecraft client on this PC at a time, one user of `ssh dev` at a time. Executors ask the coordinator for a slot.
+One Minecraft client on this PC at a time (the harness's local Docker server counts as part of it), one user of `ssh dev` at a time. Executors ask the coordinator for a slot.
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | free (E0 released it after the forkres_colors fix) | 2026-12-07 |
+| Minecraft client (this PC) | free | 2026-12-07 |
 | `ssh dev` | free | |
 
 ## Decisions (coordinator, within the spec)
 
-- 2026-12-07: The app can't make worktrees here (session folder is the parent of the repo), so each executor makes its own: `git worktree add ../wt-eN -b fork-res/eN-<name> main`. Never edit in the main checkout.
+- 2026-12-07: Lanes merge only after E0.1's baseline mode is on `main`, and submit with its output. Reason: the E0 gate found that checks 1, 2, 3 and 5 compare flag off vs on on one branch, so anything registered at startup (new GT materials and their generated recipes, flags on existing materials, recycling changes) lands in both dumps and is never caught.
+- 2026-12-07: E0 approved and merged (merge commit, remote branch deleted).
+- 2026-12-07: Executors write evidence where their own sandbox puts it (E0's went to `side-session-notes\local_e819504a-...`), so every submission must give absolute paths.
+- 2026-12-07: The app can't make worktrees here, so each executor makes its own: `git worktree add ../wt-eN -b fork-res/eN-<name> origin/main`. Never edit in the main checkout.
 - 2026-12-07: E0 runs alone first; E1 to E3 start only after E0 is merged into `main`.
-- 2026-12-07: Executors may not edit shared files (`_packmode.js`, `config-overrides/*/gtceu.yaml`, kubejs lang, ftbquests chapter groups, companion mod shared code) without asking. E0 is the exception: its brief builds the flag, the yaml change and the mod skeleton.
+- 2026-12-07: Executors may not edit shared files (`_packmode.js`, `config-overrides/*/gtceu.yaml`, kubejs lang, ftbquests chapter groups, companion mod shared code, `_fork_resources.js`) without asking. E0 is the exception: its brief builds the flag, the yaml change and the mod skeleton.
 
 ## Resume heartbeat
 
@@ -32,8 +38,13 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Blockers and questions for the owner
 
-None.
+- The app refuses to start sessions from an automated turn (heartbeat or another session's message), so E1 to E3 are proposal cards. The owner starts them with a click, or by telling the coordinator "start them".
+
+## Notes for the owner at the end
+
+- The companion mod jar is not in the import zip. After the first lane ships, run `fork\mod\build.ps1 -Install "$env:APPDATA\PolyMC\instances\monifactory-fork\minecraft"` (owner's instance: the owner runs it).
 
 ## Log
 
+- 2026-12-07: E0 gate PASS; merged as 4d2f3ef7. E0.1 assigned. E1 to E3 proposed as cards.
 - 2026-12-07: Coordinator started. Read handoff, spec, rubric, briefs. Started E0.
