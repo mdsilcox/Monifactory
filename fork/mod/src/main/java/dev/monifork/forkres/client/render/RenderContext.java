@@ -17,12 +17,12 @@ import org.joml.Vector3f;
  * structure ("back"), and +X completes a right-handed frame. One unit is one block. So an effect drawn here turns
  * with the machine, whatever way it faces.
  *
+ * <p>For animation prefer {@link #phase(long)}: it is exact at any game time and loops with no jump.
+ *
  * @param machine        the controller
  * @param poseStack      already moved and turned into local space
  * @param buffers        the frame's buffers; draw glows into {@code buffers.getBuffer(ForkRenderTypes.GLOW)}
- * <p>For animation prefer {@link #phase(long)}: it is exact at any game time and loops with no jump.
- *
- * @param time           game time in ticks, wrapped every {@link RenderTime#TIME_WRAP} ticks (one real hour),
+ * @param time          game time in ticks, wrapped every {@link RenderTime#TIME_WRAP} ticks (one real hour),
  *                       plus the partial tick. Kept for older effects; anything not periodic in a divisor of
  *                       the wrap jumps once an hour
  * @param fade           0 to 1: ramps up when the machine starts and down after it stops; multiply alphas by it

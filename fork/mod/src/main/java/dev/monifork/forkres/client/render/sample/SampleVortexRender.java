@@ -84,7 +84,7 @@ public class SampleVortexRender extends ForkRender<SampleVortexRender> {
         int rings = 1 + tier;
         for (int i = 0; i < rings; i++) {
             float tilt = 0.35f + 0.5f * i;
-            long turn = 320 - 50L * Math.min(i, 4); // ticks per turn: outer rings spin faster
+            long turn = Math.round(Mth.TWO_PI / (0.02f + 0.011f * i)); // ticks per turn: 314, 203, 150, ...
             Quaternionf rot = new Quaternionf()
                     .rotateY(ctx.phase(turn) * Mth.TWO_PI * (i % 2 == 0 ? 1 : -1))
                     .rotateX(tilt)
