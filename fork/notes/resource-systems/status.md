@@ -10,7 +10,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E1 void miner | 1b9b6c17 (main merged, ctx.phase); queued for harness and in-game testing | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | gate PASS at a2d9894b; fixes at 09c29d4e (pump circuits 11 to 13, pump rebalanced per EU, idle freeze; lang key kept, it is the recipe type title); needs full `--baseline` rerun in the slot | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
-| E3 star lifter | recheck on 5f58370d passed (forms in Mercury orbit, refused in overworld, 17 shots retaken); submission due | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
+| E3 star lifter | submitted at 5f58370d (baseline PASS, 0 ungated, 13 new recipes); coordinator gate review running; idle look likely needs a dormant visual | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
@@ -57,6 +57,9 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 - None open. (The app refuses to start sessions from automated turns; the owner started E1 to E3 from cards on 2026-12-07.)
 
 ## Notes for the owner at the end
+
+- Rhino gotchas from E3 to add to `AGENTS.md` after the lanes merge (coordinator): no `const` or `let` inside nested blocks of callbacks Rhino calls repeatedly, `Math.SQRT2` is undefined, read the dimension with `level.getDimension()`.
+- Owner balance pass in play: each system's `constants.js`.
 
 - The companion mod jar is not in the import zip. After the first lane ships, run `fork\mod\build.ps1 -Install "$env:APPDATA\PolyMC\instances\monifactory-fork\minecraft"` (owner's instance: the owner runs it).
 
