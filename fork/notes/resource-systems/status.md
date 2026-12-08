@@ -23,7 +23,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 | Minecraft client (this PC) | E1: `--baseline` harness run, about 16 min | 2026-12-07 |
 | `ssh dev` | free | |
 
-Queue for the slot: E2 full `--baseline` plus 5 min in game (about 25 min), then E1 `--serve` in-game session (long).
+Queue for the slot: E2 full `--baseline` plus 5 min in game (about 25 min), then E3 idle-state shots (about 15 min, dormant look e5d54c43), then E1 `--serve` in-game session (long).
 
 ## Decisions (coordinator, within the spec)
 
