@@ -1,5 +1,5 @@
 # Star lifter (server)
 
-Owned by lane E3. Recipes, deposits and recipe modifiers. Everything here sits behind `doForkResources`. Rates and costs live in one constants file in this folder.
+Owned by lane E3. `recipes.js`: lifting (one recipe per depth, Mercury orbit only), separation in a centrifuge, the containment fluid, casings, glass and controllers. Everything sits behind `doForkResources`; rates come from `startup_scripts/fork_resources/star_lifter/constants.js`.
 
-Shared helpers and the interfaces between systems: `fork/notes/resource-systems/foundation.md`.
+Lane check on the harness dumps: `fork/resource-checks/star_lifter_check.py`. Interfaces: `fork/notes/resource-systems/foundation.md`.

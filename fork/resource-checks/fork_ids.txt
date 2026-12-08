@@ -2,6 +2,10 @@
 # these to have a producer outside the fork, but only if no flag-off recipe mentions them. One regex per line,
 # matched against the id without its i:/f: prefix. Each system adds its own ids here.
 forkres
+# Star lifter (E3): machines, casings, glass, containment fluid and stellar plasmas
+^gtceu:star_lifter
+^kubejs:star_lifter_
+^kubejs:stellar_
 ^gtceu:(.*_)?zenithium(_.*)?$
 ^kubejs:space_elevator_
 ^gtceu:space_elevator

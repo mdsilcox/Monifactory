@@ -61,6 +61,41 @@ Save shots (F2) and copy them to the shared notes folder as `<lane>-<rig>-<runni
   is unlimited). Then the same with the rigs idle, so the render's own cost shows. Report the difference as frame
   time (1/idle minus 1/running): uncapped FPS figures exaggerate a small cost.
 
+## Scripted capture (optional)
+
+`dev_capture.js` drives the test client from a file, so a whole set of shots and FPS samples can run from a script
+without clicking in the game. It is dev only: it sits here, outside `kubejs/`, and never loads in a normal instance.
+Even when copied in, it does nothing unless `kubejs\config\forkres_dev.json` exists.
+
+1. Copy it to `kubejs\startup_scripts\fork_resources\zz_dev_capture.js` in your own worktree, then start the client
+   (startup scripts need a restart).
+2. Write a command to `kubejs\config\forkres_capture.json`. The helper reads it every 10 ticks and acts once per new
+   `seq`, then writes what it did to `kubejs\config\forkres_capture_out.json` (the same `seq`, the open screen,
+   whether it is in a world, and any results). Keys, all optional except `seq`:
+
+   | Key | Effect |
+   | --- | --- |
+   | `seq` | a number; raise it for every new command |
+   | `connect: true` | join `127.0.0.1:25565` from the title screen (waits until the title screen is up) |
+   | `closeScreen: true` | close the open screen |
+   | `hideGui: true` or `false` | the same as F1 |
+   | `windowSize: [w, h]` | resize the window, for example `[1600, 900]` |
+   | `use: [x, y, z]` | right click the block there, for example a controller to open its screen |
+   | `shot: "name"`, `shotDelay: ticks` | save `screenshots\name.png` after `shotDelay` ticks (default 6) |
+   | `fps: n` | sample the FPS counter once a second, `n` times; the out file gets `fps: [...]` |
+   | `emiFind: "text"` | list up to 16 EMI recipe ids containing the text, with their categories, as `emiFound` |
+   | `emiRecipe: "id"` | open that EMI recipe page (pair with `shot` and a `shotDelay` of about 20) |
+   | `emiItem: "id"`, `emiMode: "uses"` | open the item's EMI recipes (or uses), for example a controller's preview |
+
+   A shot from the console: `tp` the camera, wait a few seconds, then write
+   `{"seq": 12, "closeScreen": true, "hideGui": true, "shot": "e3-mk2-running-near", "fps": 10}` and wait for
+   `"seq": 12` with `"shot"` (and `"fps"`) in the out file.
+3. Start the client only after the server prints `ready`: a `connect` sent while the server is still booting ends
+   on the disconnect screen, which the helper cannot leave. Restart the client if that happens.
+
+Before you commit, delete `zz_dev_capture.js`, `forkres_capture.json` and `forkres_capture_out.json` from
+`kubejs\` in your worktree (they are not gitignored).
+
 ## Clean up
 
 Stop the server (`docker stop forkres-harness`), delete the instance in PolyMC, and delete

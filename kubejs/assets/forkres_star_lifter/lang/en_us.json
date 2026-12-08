@@ -1,0 +1,17 @@
+{
+  "forkres.star_lifter.tooltip.what": "Lifts stellar plasma off a miniature star held in a containment gyroscope.",
+  "forkres.star_lifter.tooltip.where": "Only forms in Mercury orbit.",
+  "forkres.star_lifter.tooltip.depths": "Programmed circuit picks the depth: %s",
+  "forkres.star_lifter.tooltip.parallels": "Up to %s parallels, if the hatches keep up.",
+  "forkres.star_lifter.tooltip.fluid": "Burns Stellar Containment Fluid. Separate the plasma in a centrifuge.",
+  "forkres.star_lifter.display.not_in_orbit": "Only forms in Mercury orbit (this is %s).",
+  "forkres.star_lifter.display.needs_orbit": "Must be built in Mercury orbit",
+  "forkres.star_lifter.display.depths": "Depths (circuit): %s",
+  "forkres.star_lifter.needs_mk2": "The core is too deep for a Mk I: build a Star Lifter Mk II",
+  "forkres.star_lifter.emi.depth.1": "Photospheric layer",
+  "forkres.star_lifter.emi.depth.2": "Radiative layer",
+  "forkres.star_lifter.emi.depth.3": "Core layer",
+  "forkres.star_lifter.emi.needs_mk1": "Mk I or Mk II",
+  "forkres.star_lifter.emi.needs_mk2": "Mk II only",
+  "gtceu.star_lifter": "Star Lifting"
+}
