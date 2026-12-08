@@ -6,7 +6,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 
 | Lane | State | Session | Branch | Last score |
 |---|---|---|---|---|
-| E0 foundation | in progress | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | `fork-res/e0-foundation` in `../wt-e0` | none yet |
+| E0 foundation | submitted at 32238c31; coordinator gate review running | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | `fork-res/e0-foundation` in `../wt-e0` | none yet |
 | E1 void miner | waiting on E0 merge | none | none | none |
 | E2 space elevator | waiting on E0 merge | none | none | none |
 | E3 star lifter | waiting on E0 merge | none | none | none |
