@@ -25,6 +25,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -34,8 +35,9 @@ import java.util.WeakHashMap;
  * streams drawn off its surface into the omnic matrix coil nodes of the ring.
  *
  * <ul>
- * <li>The star: a solid body with a boiling surface (granules that flicker and drift), a bright limb, a layered
- * corona with slow glare rays, and prominence loops that rise and fall.</li>
+ * <li>The star: a solid body, nearly white on the face turned to you and darkening to a deep limb, with a burning
+ * edge of light; a boiling surface (dark convection cells and bright granules that flicker and drift); a layered
+ * corona with slow glare rays; and prominence loops that rise and fall.</li>
  * <li>Plasma streams: one per coil node (4 on the Mk I; 8 plus a polar jet on the Mk II), each a twisting tube of
  * light that is thick where it leaves the star and narrows into its node, with packets of plasma riding out
  * along it and a magnetic sheath spiraling round it.</li>
@@ -70,6 +72,25 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     /** The dormant look's colors: the banked star's face and limb, its halo, the held fields, the coil nodes. */
     private static final int EMBER_CORE = 0x8A3410, EMBER_LIMB = 0x220803, EMBER_HALO = 0xB8471C;
     private static final int HELD_FIELD = 0x4A6C8C, IDLE_NODE = 0x9A5A2E;
+
+    /** Unit sphere vertices (x, y, z per vertex, 4 per quad) by resolution, built once. Render thread only. */
+    private static final Map<Long, float[]> SPHERES = new HashMap<>();
+    /**
+     * The camera-facing disc used for the star beyond near detail: ring radii (0 center to 1 rim), the limb
+     * darkening term at each (the sphere's mu, sqrt(1 - r^2), worked out once), and the segment directions.
+     */
+    private static final float[] DISC_R = { 0, 0.45f, 0.72f, 0.9f, 1f };
+    private static final float[] DISC_MU = new float[DISC_R.length];
+    private static final int DISC_SEGMENTS = 20;
+    private static final float[] DISC_COS = new float[DISC_SEGMENTS + 1], DISC_SIN = new float[DISC_SEGMENTS + 1];
+
+    static {
+        for (int i = 0; i < DISC_R.length; i++) DISC_MU[i] = (float) Math.sqrt(1 - DISC_R[i] * DISC_R[i]);
+        for (int i = 0; i <= DISC_SEGMENTS; i++) {
+            DISC_COS[i] = Mth.cos(Mth.TWO_PI * i / DISC_SEGMENTS);
+            DISC_SIN[i] = Mth.sin(Mth.TWO_PI * i / DISC_SEGMENTS);
+        }
+    }
 
     private final int tier;
     private final Vector3f anchor;
@@ -115,9 +136,10 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         return anchor;
     }
 
+    /** Everything stays inside this: glare rays are clamped to it, so nothing pops in at the culling box's edge. */
     @Override
     protected float reach() {
-        return ringRadius + 1.5f;
+        return StarLifterSizes.reach(ringRadius);
     }
 
     @Override
@@ -130,9 +152,20 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         return 192;
     }
 
+    /** Full detail only up close: the star is a few blocks across, so past 16 blocks the fine detail is lost. */
+    @Override
+    protected double lodNear() {
+        return 16;
+    }
+
+    @Override
+    protected double lodMid() {
+        return 48;
+    }
+
     /** Star radius in blocks: it fills the hollow inside the rings, bigger on the Mk II. */
     private float starRadius() {
-        return tier >= 2 ? 2.1f : 1.5f;
+        return StarLifterSizes.starRadius(tier);
     }
 
     private static int depthOf(GTRecipe recipe) {
@@ -173,20 +206,22 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
     /**
      * Idle: the star banked down to a dark ember with a faint halo, the containment bands holding a low glow and
-     * the coil nodes dimly lit. Static on purpose: nothing turns or pulses while the lifter stands idle.
+     * the coil nodes dimly lit. Static on purpose: nothing turns or pulses while the lifter stands idle. Kept cheap
+     * (a flat limb-darkened disc for the ember, a few glows and coarse rings): it is what a base full of idle
+     * lifters draws.
      */
     private void drawDormant(RenderContext ctx, float alpha) {
         float s = starRadius() * 0.62f;
         VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
-        drawBody(ctx, tint, s, ctx.byLod(14, 10, 6), ctx.byLod(20, 14, 10), EMBER_CORE, EMBER_LIMB, 0.97f * alpha);
+        drawDisc(ctx, tint, s, EMBER_CORE, EMBER_LIMB, 0.97f * alpha);
 
         VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
-        int seg = ctx.byLod(32, 20, 12);
+        int seg = ctx.byLod(20, 14, 10);
         RenderKit.glow(ctx, glow, 0, 0, 0, s * 1.5f, EMBER_HALO, 0.28f * alpha, seg);
         RenderKit.glow(ctx, glow, 0, 0, 0, s * 2.6f, EMBER_HALO, 0.1f * alpha, seg);
 
         float band = ringRadius - 0.6f;
-        int ringSeg = ctx.byLod(96, 56, 32);
+        int ringSeg = ctx.byLod(48, 32, 20);
         RenderKit.ring(ctx, glow, new Quaternionf(), band, 0.3f, HELD_FIELD, 0.16f * alpha, ringSeg);
         RenderKit.ring(ctx, glow, new Quaternionf().rotateX(Mth.HALF_PI), band, 0.3f, HELD_FIELD, 0.12f * alpha,
                 ringSeg);
@@ -197,7 +232,7 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
         float end = ringRadius - 0.55f;
         for (Vector3f d : nodes) {
-            RenderKit.glow(ctx, glow, d.x * end, d.y * end, d.z * end, 0.55f, IDLE_NODE, 0.3f * alpha, 12);
+            RenderKit.glow(ctx, glow, d.x * end, d.y * end, d.z * end, 0.55f, IDLE_NODE, 0.3f * alpha, 8);
         }
     }
 
@@ -205,17 +240,27 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private void drawLive(RenderContext ctx) {
         int depth = depthOf(ctx.recipe());
         // Deep: the star contracts and runs hotter; middle: it swells.
-        float s = starRadius() * (depth == 3 ? 0.85f : depth == 2 ? 1.08f : 1f)
+        float s = starRadius() * (depth == 3 ? 0.85f : depth == 2 ? StarLifterSizes.MIDDLE_SWELL : 1f)
                 * (1 + 0.035f * Mth.sin(turn(ctx, 79)) + 0.015f * Mth.sin(turn(ctx, 27)));
 
-        // The body first: a solid ball, so the star has a surface and hides the far side of its streams. Asking
-        // the buffer source for another render type ends this one's batch, so no consumer is kept across types.
+        // The body first: a solid ball, so the star has a surface and hides the far side of its streams. Hot and
+        // nearly white where it faces the camera, falling off to a deep limb. Up close a sphere; beyond that a flat
+        // disc shaded the same way, which looks the same from there at a fraction of the cost. Dark convection
+        // cells go on top, still in the solid pass. Asking the buffer source for another render type ends this
+        // one's batch, so no consumer is kept across types.
+        int core = RenderKit.brighten(ctx.color(0), 0.82f);
+        int limb = RenderKit.mix(ctx.color(1), 0x000000, 0.35f);
+        float alpha = 0.97f * ctx.fade();
         VertexConsumer tint = ctx.buffers().getBuffer(ForkRenderTypes.TINT);
-        drawBody(ctx, tint, s * 0.98f, ctx.byLod(18, 12, 8), ctx.byLod(28, 18, 12),
-                RenderKit.brighten(ctx.color(0), 0.45f), RenderKit.mix(ctx.color(1), 0x000000, 0.2f),
-                0.97f * ctx.fade());
+        if (ctx.lod() == 0) {
+            drawSphere(ctx, tint, s * 0.98f, 16, 24, core, limb, alpha);
+            drawCells(ctx, tint, s, limb);
+        } else {
+            drawDisc(ctx, tint, s * 0.98f, core, limb, alpha);
+        }
 
         VertexConsumer glow = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
+        drawLimb(ctx, glow, s, RenderKit.brighten(ctx.color(1), 0.2f), 0.75f * ctx.fade());
         drawStar(ctx, glow, s, depth);
         drawFields(ctx, glow, s);
         for (int i = 0; i < nodes.size(); i++) {
@@ -225,31 +270,130 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     }
 
     /**
-     * The star's surface with limb darkening: hot and pale where it faces the camera, deeper and redder toward the
-     * edge, so it reads as a ball rather than a flat disc. {@code core} is the color facing the camera,
-     * {@code limb} the color at the edge.
+     * Limb darkening: how far from limb to core a point is, from mu (1 facing the camera, 0 at the edge). A cheap
+     * stand-in for sqrt(mu) that keeps the face broad and hot and drops off at the edge.
      */
-    private static void drawBody(RenderContext ctx, VertexConsumer vc, float radius, int latSegments,
-                                 int lonSegments, int core, int limb, float alpha) {
+    private static float limbShade(float mu) {
+        return mu * (2 - mu);
+    }
+
+    /**
+     * The star's surface as a sphere with limb darkening, so it reads as a ball. The unit vertices are built once
+     * per resolution; each frame only shades and places them.
+     */
+    private static void drawSphere(RenderContext ctx, VertexConsumer vc, float radius, int lat, int lon, int core,
+                                   int limb, float alpha) {
         if (alpha <= 0.002f) return;
+        float[] v = unitSphere(lat, lon);
         Vector3f view = ctx.viewDir();
         Matrix4f pose = ctx.pose();
-        Vector3f[] quad = new Vector3f[4];
-        for (int i = 0; i < latSegments; i++) {
-            float t0 = Mth.PI * i / latSegments - Mth.HALF_PI, t1 = Mth.PI * (i + 1) / latSegments - Mth.HALF_PI;
-            for (int j = 0; j < lonSegments; j++) {
-                float p0 = Mth.TWO_PI * j / lonSegments, p1 = Mth.TWO_PI * (j + 1) / lonSegments;
-                quad[0] = unit(t0, p0);
-                quad[1] = unit(t0, p1);
-                quad[2] = unit(t1, p1);
-                quad[3] = unit(t1, p0);
-                for (Vector3f n : quad) {
-                    float mu = Math.max(0, -n.dot(view));
-                    int c = RenderKit.mix(limb, core, (float) Math.sqrt(mu));
-                    RenderKit.vertex(vc, pose, n.x * radius, n.y * radius, n.z * radius, c, alpha);
-                }
+        for (int k = 0; k < v.length; k += 3) {
+            float x = v[k], y = v[k + 1], z = v[k + 2];
+            float mu = Math.max(0, -(x * view.x + y * view.y + z * view.z));
+            RenderKit.vertex(vc, pose, x * radius, y * radius, z * radius, RenderKit.mix(limb, core, limbShade(mu)),
+                    alpha);
+        }
+    }
+
+    /** The same shading on a flat camera-facing disc: the body beyond near detail, and the dormant ember. */
+    private static void drawDisc(RenderContext ctx, VertexConsumer vc, float radius, int core, int limb, float alpha) {
+        if (alpha <= 0.002f) return;
+        Vector3f r = ctx.billboardRight(), u = ctx.billboardUp();
+        Matrix4f pose = ctx.pose();
+        for (int ring = 0; ring < DISC_R.length - 1; ring++) {
+            float r0 = DISC_R[ring] * radius, r1 = DISC_R[ring + 1] * radius;
+            int c0 = RenderKit.mix(limb, core, limbShade(DISC_MU[ring]));
+            int c1 = RenderKit.mix(limb, core, limbShade(DISC_MU[ring + 1]));
+            for (int i = 0; i < DISC_SEGMENTS; i++) {
+                discVertex(vc, pose, r, u, r0, i, c0, alpha);
+                discVertex(vc, pose, r, u, r0, i + 1, c0, alpha);
+                discVertex(vc, pose, r, u, r1, i + 1, c1, alpha);
+                discVertex(vc, pose, r, u, r1, i, c1, alpha);
             }
         }
+    }
+
+    private static void discVertex(VertexConsumer vc, Matrix4f pose, Vector3f r, Vector3f u, float radius, int i,
+                                   int rgb, float alpha) {
+        float a = DISC_COS[i] * radius, b = DISC_SIN[i] * radius;
+        RenderKit.vertex(vc, pose, r.x * a + u.x * b, r.y * a + u.y * b, r.z * a + u.z * b, rgb, alpha);
+    }
+
+    /**
+     * The glowing limb: light added round the star's edge, strongest at the rim and gone toward the middle, so the
+     * hot face stays clean and the ball has a burning edge. Up close a shell that brightens where it is seen edge
+     * on (its far half is hidden by the solid body); beyond that a soft ring round the disc.
+     */
+    private void drawLimb(RenderContext ctx, VertexConsumer glow, float s, int rgb, float alpha) {
+        if (alpha <= 0.002f) return;
+        Matrix4f pose = ctx.pose();
+        if (ctx.lod() == 0) {
+            float[] v = unitSphere(16, 24);
+            Vector3f view = ctx.viewDir();
+            float radius = s * 1.01f;
+            for (int k = 0; k < v.length; k += 3) {
+                float x = v[k], y = v[k + 1], z = v[k + 2];
+                float edge = 1 - Math.abs(x * view.x + y * view.y + z * view.z);
+                RenderKit.vertex(glow, pose, x * radius, y * radius, z * radius, rgb, alpha * edge * edge * edge);
+            }
+            return;
+        }
+        Vector3f r = ctx.billboardRight(), u = ctx.billboardUp();
+        float in = s * 0.72f, mid = s * 0.99f, out = s * 1.16f;
+        for (int i = 0; i < DISC_SEGMENTS; i++) {
+            discVertex(glow, pose, r, u, in, i, rgb, 0);
+            discVertex(glow, pose, r, u, in, i + 1, rgb, 0);
+            discVertex(glow, pose, r, u, mid, i + 1, rgb, alpha);
+            discVertex(glow, pose, r, u, mid, i, rgb, alpha);
+            discVertex(glow, pose, r, u, mid, i, rgb, alpha);
+            discVertex(glow, pose, r, u, mid, i + 1, rgb, alpha);
+            discVertex(glow, pose, r, u, out, i + 1, rgb, 0);
+            discVertex(glow, pose, r, u, out, i, rgb, 0);
+        }
+    }
+
+    /**
+     * Convection cells: soft dark patches drifting with the star's spin over the face turned to the camera, drawn
+     * in the solid pass so they darken the hot surface (light added on a near-white face would not show). Near
+     * detail only.
+     */
+    private void drawCells(RenderContext ctx, VertexConsumer tint, float s, int limb) {
+        float spin = turn(ctx, 1571);
+        float cs = Mth.cos(spin), sn = Mth.sin(spin);
+        Vector3f view = ctx.viewDir();
+        int dark = RenderKit.mix(limb, 0x000000, 0.25f);
+        for (int i = 0; i < GRANULES; i += 2) {
+            Vector3f g = granules[i];
+            float x = g.x * cs - g.z * sn, z = g.x * sn + g.z * cs, y = g.y;
+            float facing = -(x * view.x + y * view.y + z * view.z);
+            // Away from the rim only: a patch there would stick out past the edge of the ball.
+            if (facing < 0.45f) continue;
+            float size = s * (0.13f + 0.08f * hash(i + 7));
+            RenderKit.glow(ctx, tint, x * s * 1.004f, y * s * 1.004f, z * s * 1.004f, size, dark,
+                    0.42f * facing * ctx.fade(), 6);
+        }
+    }
+
+    /** Unit sphere vertices for {@code lat} x {@code lon} quads, 4 vertices each, built on first use. */
+    private static float[] unitSphere(int lat, int lon) {
+        return SPHERES.computeIfAbsent(((long) lat << 32) | lon, key -> {
+            float[] v = new float[lat * lon * 12];
+            int k = 0;
+            for (int i = 0; i < lat; i++) {
+                float t0 = Mth.PI * i / lat - Mth.HALF_PI, t1 = Mth.PI * (i + 1) / lat - Mth.HALF_PI;
+                for (int j = 0; j < lon; j++) {
+                    float p0 = Mth.TWO_PI * j / lon, p1 = Mth.TWO_PI * (j + 1) / lon;
+                    float[][] quad = { { t0, p0 }, { t0, p1 }, { t1, p1 }, { t1, p0 } };
+                    for (float[] q : quad) {
+                        float c = Mth.cos(q[0]);
+                        v[k++] = Mth.cos(q[1]) * c;
+                        v[k++] = Mth.sin(q[0]);
+                        v[k++] = Mth.sin(q[1]) * c;
+                    }
+                }
+            }
+            return v;
+        });
     }
 
     /**
@@ -265,52 +409,46 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         return Math.max(1, Math.round(Mth.TWO_PI / radiansPerTick));
     }
 
-    private static Vector3f unit(float lat, float lon) {
-        float r = Mth.cos(lat);
-        return new Vector3f(Mth.cos(lon) * r, Mth.sin(lat), Mth.sin(lon) * r);
-    }
-
     private void drawStar(RenderContext ctx, VertexConsumer glow, float s, int depth) {
         float fade = ctx.fade();
         int star = ctx.color(0);
         int corona = ctx.color(1);
 
-        // The bright limb and the glow round it.
-        int lat = ctx.byLod(18, 12, 8), lon = ctx.byLod(28, 18, 12);
-        RenderKit.sphere(ctx, glow, s * 1.04f, star, 0.16f * fade, lat, lon);
+        // The glow round the ball (its burning edge is drawLimb).
         int seg = ctx.byLod(32, 20, 12);
         RenderKit.glow(ctx, glow, 0, 0, 0, s * 1.55f, RenderKit.brighten(star, 0.35f), 0.32f * fade, seg);
         RenderKit.glow(ctx, glow, 0, 0, 0, s * 2.3f, corona, 0.38f * fade, seg);
         float breathe = 0.85f + 0.15f * Mth.sin(turn(ctx, 126));
-        RenderKit.glow(ctx, glow, 0, 0, 0, s * 3.4f, corona, 0.16f * fade * breathe, seg);
+        RenderKit.glow(ctx, glow, 0, 0, 0, StarLifterSizes.coronaRadius(s), corona, 0.16f * fade * breathe, seg);
 
-        // Glare rays: long soft spikes turning slowly in the view plane, so it reads as a star from far off.
+        // Glare rays: long soft spikes turning slowly in the view plane, so it reads as a star from far off. They
+        // stop short of reach(), the culling box, so a ray tip never pops in or out at its edge.
         Vector3f r = ctx.billboardRight(), u = ctx.billboardUp();
         int rays = ctx.byLod(10, 8, 4);
         for (int i = 0; i < rays; i++) {
             float a = i * Mth.TWO_PI / rays + turn(ctx, 1571) * (i % 2 == 0 ? 1 : -1);
-            float len = s * (2.4f + 1.1f * hash(i) + 0.4f * Mth.sin(turn(ctx, 209) + i));
+            float len = StarLifterSizes.rayLength(s, hash(i), Mth.sin(turn(ctx, 209) + i), reach());
             Vector3f dir = new Vector3f(r).mul(Mth.cos(a)).add(new Vector3f(u).mul(Mth.sin(a)));
             RenderKit.beam(ctx, glow, new Vector3f(dir).mul(s * 0.6f), new Vector3f(dir).mul(len), s * 0.22f,
                     RenderKit.brighten(star, 0.4f), corona, 0.35f * fade, 0);
         }
 
-        // The boiling surface: granules on the side facing the camera, drifting with the star's spin.
-        if (ctx.lod() == 0 || ctx.lod() == 1) {
-            int count = ctx.byLod(GRANULES, GRANULES / 2, 0);
+        // The boiling surface: bright granules between the dark cells (drawCells), flickering and drifting with the
+        // star's spin. Near detail only: from further off they blur into the face.
+        if (ctx.lod() == 0) {
             float spin = turn(ctx, 1571);
             float cs = Mth.cos(spin), sn = Mth.sin(spin);
             Vector3f view = ctx.viewDir();
-            for (int i = 0; i < count; i++) {
-                Vector3f g = granules[i * GRANULES / count];
+            for (int i = 1; i < GRANULES; i += 2) {
+                Vector3f g = granules[i];
                 float x = g.x * cs - g.z * sn, z = g.x * sn + g.z * cs, y = g.y;
                 float facing = -(x * view.x + y * view.y + z * view.z);
                 if (facing < 0.15f) continue;
                 float flicker = 0.5f + 0.5f * Mth.sin(turn(ctx, periodOf(0.07f + 0.09f * hash(i))) + hash(i + 97) * 40);
                 int c = RenderKit.mix(star, depth == 3 ? 0xFFFFFF : corona, hash(i + 31) * 0.6f);
-                RenderKit.glow(ctx, glow, x * s * 1.01f, y * s * 1.01f,
-                        z * s * 1.01f, s * (0.2f + 0.12f * hash(i + 7)), RenderKit.brighten(c, 0.3f * flicker),
-                        0.45f * flicker * facing * fade, 8);
+                RenderKit.glow(ctx, glow, x * s * 1.02f, y * s * 1.02f, z * s * 1.02f,
+                        s * (0.12f + 0.08f * hash(i + 7)), RenderKit.brighten(c, 0.5f * flicker),
+                        0.65f * flicker * facing * fade, 8);
             }
         }
     }
