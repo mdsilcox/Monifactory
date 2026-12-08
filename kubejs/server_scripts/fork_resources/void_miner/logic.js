@@ -69,7 +69,8 @@ const VoidMinerLogic = {
         const counts = exact.map(x => Math.max(1, Math.floor(x)));
         let left = total - counts.reduce((a, c) => a + c, 0);
         const order = exact.map((x, i) => i).sort((a, b) => (exact[b] - Math.floor(exact[b])) - (exact[a] - Math.floor(exact[a])));
-        for (let k = 0; left > 0 && k < order.length; k++, left--) counts[order[k]]++;
+        let k;
+        for (k = 0; left > 0 && k < order.length; k++, left--) counts[order[k]]++;
         return counts;
     },
 

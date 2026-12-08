@@ -34,11 +34,13 @@ if (global.forkResDev) {
             const size = S.SIZES[mk];
             const blocks = VoidMinerTest.BLOCKS[mk];
             const tier = VoidMinerTest.HATCH_TIER[mk];
-            for (let y = 0; y < S.height(mk); y++) {
-                for (let z = 0; z <= 2 * size.R; z++) {
-                    for (let x = -size.R; x <= size.R; x++) {
-                        const c = S.at(mk, x, y, z);
-                        const b = level.getBlock(x0 + x, y0 + y, z0 + z);
+            // Rhino: no const or let in nested blocks of a function that runs more than once (AGENTS.md).
+            let x, y, z, c, b;
+            for (y = 0; y < S.height(mk); y++) {
+                for (z = 0; z <= 2 * size.R; z++) {
+                    for (x = -size.R; x <= size.R; x++) {
+                        c = S.at(mk, x, y, z);
+                        b = level.getBlock(x0 + x, y0 + y, z0 + z);
                         if (c == "@") b.set(`gtceu:void_miner_mk${mk}`, { facing: "north" });
                         else if (blocks[c]) b.set(blocks[c]);
                         else b.set("minecraft:air");
@@ -55,13 +57,14 @@ if (global.forkResDev) {
             level.getBlock(x0 - R, y0, z0 + 1).set("gtceu:auto_maintenance_hatch", { facing: "west" });
             level.getBlock(x0 - R, y0, z0 + 2).set(`gtceu:${tier}_input_hatch`, { facing: "west" });
             if (mk >= 2) level.getBlock(x0 + R, y0, z0 + 1).set(`gtceu:${tier}_energy_input_hatch`, { facing: "east" });
-            const key = `${level.dimension} ${x0} ${y0} ${z0}`;
+            const key = `${level.getDimension()} ${x0} ${y0} ${z0}`;
             VoidMinerTest.miners[key] = { level: level, mk: mk, x: x0, y: y0, z: z0, circuit: 1, made: {}, runs: 0 };
             return key;
         },
 
         supply: m => {
             const at = (dx, dz) => VoidMinerTest.machineAt(m.level, m.x + dx, m.y, m.z + dz);
+            let inv, any, i, s, id;
             const R = VoidMinerShape_R(m.mk);
             [at(2, 0), m.mk >= 2 ? at(R, 1) : null].forEach(h => {
                 if (h != null && h.energyContainer) h.energyContainer.setEnergyStored(h.energyContainer.getEnergyCapacity());
@@ -73,18 +76,18 @@ if (global.forkResDev) {
             fill(at(-R, 2), "kubejs:molten_cryotheum");
             const bus = at(-1, 0);
             if (bus != null) {
-                const inv = bus.getInventory();
+                inv = bus.getInventory();
                 inv.setStackInSlot(0, m.circuit > 0 ? Item.of("gtceu:programmed_circuit", `{Configuration:${m.circuit}}`) : Item.empty);
                 inv.setStackInSlot(1, Item.of("kubejs:void_drill_head", 64));
             }
             const out = at(1, 0);
             if (out != null) {
-                const inv = out.getInventory();
-                let any = false;
-                for (let i = 0; i < inv.getSlots(); i++) {
-                    const s = inv.getStackInSlot(i);
+                inv = out.getInventory();
+                any = false;
+                for (i = 0; i < inv.getSlots(); i++) {
+                    s = inv.getStackInSlot(i);
                     if (s.isEmpty()) continue;
-                    const id = String(s.id);
+                    id = String(s.id);
                     m.made[id] = (m.made[id] || 0) + s.getCount();
                     inv.setStackInSlot(i, Item.empty);
                     any = true;
@@ -113,10 +116,11 @@ if (global.forkResDev) {
             const BlockPos = Java.loadClass("net.minecraft.core.BlockPos");
             const names = {};
             let legend = 0;
-            for (let dz = -radius; dz <= radius; dz++) {
-                let row = "";
-                for (let dx = -radius; dx <= radius; dx++) {
-                    const here = VoidMinerLogic.read(level, new BlockPos(x + dx * 16, 0, z + dz * 16));
+            let dx, dz, row, here;
+            for (dz = -radius; dz <= radius; dz++) {
+                row = "";
+                for (dx = -radius; dx <= radius; dx++) {
+                    here = VoidMinerLogic.read(level, new BlockPos(x + dx * 16, 0, z + dz * 16));
                     if (here == null || here.def == null) { row += " ."; continue; }
                     if (!names[here.def.id]) names[here.def.id] = String.fromCharCode(65 + legend++);
                     row += ` ${names[here.def.id]}${here.yield == 100 ? "+" : ""}`.substring(0, 3);
@@ -148,7 +152,7 @@ if (global.forkResDev) {
                     .then(Commands.argument("circuit", Arguments.INTEGER.create(event))
                         .executes(ctx => {
                             const p = Arguments.BLOCK_POS.getResult(ctx, "pos");
-                            const m = VoidMinerTest.miners[`${ctx.source.level.dimension} ${p.x} ${p.y} ${p.z}`];
+                            const m = VoidMinerTest.miners[`${ctx.source.level.getDimension()} ${p.x} ${p.y} ${p.z}`];
                             if (!m) { say(ctx, "no test miner there"); return 0; }
                             m.circuit = Arguments.INTEGER.getResult(ctx, "circuit");
                             VoidMinerTest.supply(m);
