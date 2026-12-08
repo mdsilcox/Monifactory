@@ -12,7 +12,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E2 space elevator | first pass at 6071eaf3; queued for in-game testing | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | none |
 | E3 star lifter | first pass at 93e4ba7e (not yet in game or harness); in-game testing | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
 
-E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously.
+E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
 ## Machine schedule
 
