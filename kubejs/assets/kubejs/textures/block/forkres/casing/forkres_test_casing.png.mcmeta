@@ -1,0 +1,5 @@
+{
+  "ldlib": {
+    "connection": "kubejs:block/forkres/casing/forkres_test_casing_ctm"
+  }
+}

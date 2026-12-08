@@ -1,0 +1,63 @@
+// Companion Forge mod for the fork's resource systems: Java-only pieces (in-world renders) that KubeJS can't do.
+// Build it with build.ps1 (runs Gradle in Docker). The jar lands in build/libs/.
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.91'
+}
+
+version = mod_version
+group = maven_group
+base { archivesName = mod_id }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+    parchment {
+        mappingsVersion = parchment_version
+        minecraftVersion = minecraft_version
+    }
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'GTCEu'
+        url = 'https://maven.gtceu.com'
+        content { includeGroup 'com.gregtechceu.gtceu' }
+    }
+    maven {
+        name = 'FirstDarkDev (LDLib)'
+        url = 'https://maven.firstdarkdev.xyz/snapshots/'
+        content { includeGroup 'com.lowdragmc.ldlib' }
+    }
+    maven {
+        name = 'tterrag (Registrate)'
+        url = 'https://maven.tterrag.com/'
+        content { includeGroup 'com.tterrag.registrate' }
+    }
+}
+
+dependencies {
+    // Compile against the same GregTech the pack runs. Nothing is bundled: the pack already ships these.
+    modCompileOnly("com.gregtechceu.gtceu:gtceu-${minecraft_version}:${gtceu_version}:slim") { transitive = false }
+    modCompileOnly("com.lowdragmc.ldlib:ldlib-forge-${minecraft_version}:${ldlib_version}") { transitive = false }
+    modCompileOnly("com.tterrag.registrate:Registrate:${registrate_version}") { transitive = false }
+    compileOnly('org.jetbrains:annotations:26.0.1')
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    def props = [mod_id: mod_id, mod_name: mod_name, version: version, gtceu_version: gtceu_version]
+    inputs.properties(props)
+    filesMatching('META-INF/mods.toml') { expand props }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(17)
+}
+
+tasks.named('jar', Jar).configure { finalizedBy 'reobfJar' }

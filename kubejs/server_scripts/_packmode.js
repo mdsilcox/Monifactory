@@ -26,6 +26,7 @@ const doFluxbore = !!global.doFluxbore;
 const doHarderFluxBore = !!global.doHarderFluxBore;
 const doQuantumCoolant = !!global.doQuantumCoolant;
 const doHostileMicroverse = !!global.doHostileMicroverse;
+const doForkResources = !!global.doForkResources;
 
 PlayerEvents.loggedIn(event => {
     const gameStages = [
@@ -43,7 +44,8 @@ PlayerEvents.loggedIn(event => {
         "Stoneline",
         "HalfMMs",
         "QuantumCoolant",
-        "HostileMicroverse"
+        "HostileMicroverse",
+        "ForkResources"
     ];
 
     gameStages.forEach(stage => {

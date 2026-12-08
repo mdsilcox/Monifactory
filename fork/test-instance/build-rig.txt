@@ -1,0 +1,44 @@
+# Server commands that build the sample render rigs on a fresh world, on a platform at y=149 above the city.
+# run.sh --serve sends each line through RCON; lines starting with # are skipped.
+# Rig A (tier 1 vortex) stands at x 0..4, rig B (tier 4 vortex, forkres_test_rig_mk4) at x 8..12, both z 10..14,
+# controllers on the north face. A hopper in front of each input bus feeds it; only rig A is fed at first, so
+# rig B shows the idle state. Feed rig B with the command in fork/test-instance/README.md.
+forceload add -16 -48 31 31
+# Clear the sky above the platform and lay it (fill is capped at 32768 blocks per command).
+fill -8 150 -40 20 165 24 air
+fill -8 166 -40 20 181 24 air
+fill -8 149 -8 20 149 24 minecraft:smooth_stone
+gamerule doDaylightCycle false
+gamerule doWeatherCycle false
+time set 6000
+# Rig A
+fill 0 150 10 4 154 14 kubejs:forkres_test_casing
+fill 1 151 10 3 153 14 kubejs:forkres_test_glass
+fill 1 151 11 3 153 13 air
+fill 0 151 11 0 153 13 kubejs:forkres_test_glass
+fill 4 151 11 4 153 13 kubejs:forkres_test_glass
+fill 0 151 10 0 153 10 gtceu:titanium_frame
+fill 4 151 10 4 153 10 gtceu:titanium_frame
+fill 0 151 14 0 153 14 gtceu:titanium_frame
+fill 4 151 14 4 153 14 gtceu:titanium_frame
+setblock 2 150 10 gtceu:forkres_test_rig[facing=north]
+setblock 1 150 10 gtceu:hv_input_bus[facing=north]
+setblock 3 150 10 gtceu:hv_output_bus[facing=north]
+setblock 1 150 9 minecraft:hopper[facing=south]
+item replace block 1 150 9 container.0 with minecraft:cobblestone 64
+item replace block 1 150 9 container.1 with minecraft:cobblestone 64
+item replace block 1 150 9 container.2 with minecraft:cobblestone 64
+# Rig B
+fill 8 150 10 12 154 14 kubejs:forkres_test_casing
+fill 9 151 10 11 153 14 kubejs:forkres_test_glass
+fill 9 151 11 11 153 13 air
+fill 8 151 11 8 153 13 kubejs:forkres_test_glass
+fill 12 151 11 12 153 13 kubejs:forkres_test_glass
+fill 8 151 10 8 153 10 gtceu:titanium_frame
+fill 12 151 10 12 153 10 gtceu:titanium_frame
+fill 8 151 14 8 153 14 gtceu:titanium_frame
+fill 12 151 14 12 153 14 gtceu:titanium_frame
+setblock 10 150 10 gtceu:forkres_test_rig_mk4[facing=north]
+setblock 9 150 10 gtceu:hv_input_bus[facing=north]
+setblock 11 150 10 gtceu:hv_output_bus[facing=north]
+setblock 9 150 9 minecraft:hopper[facing=south]

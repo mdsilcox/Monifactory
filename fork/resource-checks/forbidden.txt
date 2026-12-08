@@ -1,0 +1,14 @@
+# Spec rule 4: things the resource systems must never output. One regex per line, matched against the id
+# without its i:/f: prefix (e.g. "kubejs:heart_of_a_universe"). Lines starting with # are comments.
+# Data items (HNN data models and predictions, Monifactory's dimension and universe data)
+^hostilenetworks:
+^kubejs:.*_data$
+# Dragon and warden drops
+dragon
+warden
+^minecraft:elytra$
+# Heart of a Universe, monium (not ammonium), alien scrap, the neutron star
+^kubejs:heart_of_a_universe$
+(^|[:_])monium
+^kubejs:alien_scrap$
+neutron_star
