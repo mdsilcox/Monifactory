@@ -213,8 +213,23 @@ Change these only through the coordinator.
   (`fadeTicks`, 30) so the idle state is never a hard cut, frustum culling via the bounding box, view distance
   (160 blocks by default), three levels of detail (`lodNear` 32, `lodMid` 80 blocks), and the machine's facing,
   upward facing and flip (local space: +Y machine up, +Z back into the structure, +X right when facing the front).
-- `RenderContext`: pose, buffers, time (ticks plus partial), fade, lod, camera distance, recipe progress, the
-  running recipe, its colors, camera billboard vectors; `ctx.byLod(near, mid, far)` picks a detail level.
+- `RenderContext`: pose, buffers, time, fade, lod, camera distance, recipe progress, the running recipe, its
+  colors, camera billboard vectors, the raw `gameTime` (long) and `partialTick`; `ctx.byLod(near, mid, far)`
+  picks a detail level.
+- Animate with `ctx.phase(periodTicks)`: where this frame is in a loop of that many ticks, 0 up to (not
+  including) 1, for example `rotateY(ctx.phase(200) * Mth.TWO_PI)` (one turn per 10 s) or
+  `Mth.sin(ctx.phase(40) * Mth.TWO_PI)` (a 2 s pulse). It reduces the game time with integer math before the
+  partial tick is added, so it is exact in a world of any age and loops with no jump. Why: past about 8M ticks
+  (under 5 real days of world time) `gameTime + partialTick` as a float drops the partial tick, so motion moved
+  only once per tick, and past 2^24 ticks only every other tick. `Mth.sin` fails much sooner: its table lookup
+  casts `value * 10430` to int, which saturates once the argument passes about 205,900, so the sample's
+  `Mth.sin(time * 0.15f)` pulse stopped dead after about 1.4M ticks (19 hours). Keep `Mth.sin` arguments small;
+  `phase * Mth.TWO_PI` always is.
+  `ctx.time()` is kept for code that uses it: it is now the game time wrapped every 72000 ticks (one real hour)
+  plus the partial tick, identical to before in a new world. Motion whose period divides 72000 stays seamless;
+  anything else jumps once an hour, so new code uses `phase`. The math is `RenderTime` (plain Java), and
+  `fork/mod/src/test/.../RenderTimeTest` proves it at gameTime 2e9: the old float time is frozen there, while
+  `phase` and `time` still rise at partial ticks 0, 0.25, 0.5 and 0.75 and loop seamlessly. `.\fork\mod\build.ps1` runs the tests.
 - `RenderKit`: glow sprites, rings, beams, spheres, color mixing; `ForkRenderTypes.GLOW` (additive) and `TINT`.
 - `RecipeColors.of(recipe, fallback)`: colors of what the running recipe makes, from its output materials, or
   from recipe data `forkres_colors` when set: `.addData("forkres_colors", [0xFF00FF, 0x00FFFF])` (any list of

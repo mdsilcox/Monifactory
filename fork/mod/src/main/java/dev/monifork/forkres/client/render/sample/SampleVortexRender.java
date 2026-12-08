@@ -67,13 +67,13 @@ public class SampleVortexRender extends ForkRender<SampleVortexRender> {
     @Override
     protected void draw(RenderContext ctx) {
         VertexConsumer vc = ctx.buffers().getBuffer(ForkRenderTypes.GLOW);
-        float t = ctx.time();
+        // Every motion is a loop of whole ticks through ctx.phase(), so it stays smooth in old worlds.
         float fade = ctx.fade();
         float s = scale;
         int main = ctx.color(0);
 
         // Core: three nested glows that breathe, brighter as the recipe nears completion.
-        float pulse = 1 + 0.12f * Mth.sin(t * 0.15f) + 0.25f * ctx.progress() * ctx.progress();
+        float pulse = 1 + 0.12f * Mth.sin(ctx.phase(42) * Mth.TWO_PI) + 0.25f * ctx.progress() * ctx.progress();
         int coreSeg = ctx.byLod(20, 12, 8);
         RenderKit.glow(ctx, vc, 0, 0, 0, 1.6f * s * pulse, main, 0.35f * fade, coreSeg);
         RenderKit.glow(ctx, vc, 0, 0, 0, 0.9f * s * pulse, RenderKit.brighten(main, 0.4f), 0.6f * fade, coreSeg);
@@ -84,8 +84,9 @@ public class SampleVortexRender extends ForkRender<SampleVortexRender> {
         int rings = 1 + tier;
         for (int i = 0; i < rings; i++) {
             float tilt = 0.35f + 0.5f * i;
+            long turn = 320 - 50L * Math.min(i, 4); // ticks per turn: outer rings spin faster
             Quaternionf rot = new Quaternionf()
-                    .rotateY(t * (0.02f + 0.011f * i) * (i % 2 == 0 ? 1 : -1))
+                    .rotateY(ctx.phase(turn) * Mth.TWO_PI * (i % 2 == 0 ? 1 : -1))
                     .rotateX(tilt)
                     .rotateZ(0.7f * i);
             float radius = s * (1.3f + 0.45f * i);
@@ -98,11 +99,13 @@ public class SampleVortexRender extends ForkRender<SampleVortexRender> {
             RenderKit.beam(ctx, vc, new Vector3f(0, -height, 0), new Vector3f(0, height, 0), 0.25f * s,
                     main, ctx.color(1), 0.25f * fade, 0.05f * fade);
             int motes = ctx.byLod(10, 4, 0) * (tier + 1);
+            float rise = ctx.phase(84);   // a mote climbs the beam in 84 ticks
+            float swirl = ctx.phase(105); // and the cloud turns once in 105
             for (int i = 0; i < motes; i++) {
-                float phase = (t * 0.012f + i * 0.6180339f) % 1f; // golden-ratio spacing, rising over time
+                float phase = (rise + i * 0.6180339f) % 1f; // golden-ratio spacing
                 float y = Mth.lerp(phase, -height, height);
                 float radius = s * (1.9f - 1.4f * phase);
-                float angle = i * 2.39996f + t * 0.06f + phase * 5f;
+                float angle = i * 2.39996f + swirl * Mth.TWO_PI + phase * 5f;
                 float alpha = Mth.sin(phase * Mth.PI) * 0.9f * fade;
                 RenderKit.glow(ctx, vc, Mth.cos(angle) * radius, y, Mth.sin(angle) * radius, 0.16f * s,
                         ctx.color(i), alpha, 6);
