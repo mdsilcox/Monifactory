@@ -10,7 +10,7 @@
   "forkres.void_miner.tooltip.boost": "§7Programmed circuit picks the boosters: §f1§7 none, §f2§7 Gelid Cryotheum (x%s ore), §f3§7 Void Drill Head (x%s), §f4§7 both (x%s).",
   "forkres.void_miner.drill_head.tooltip": "Boosts a void miner on circuit 3 or 4. Each run has a %s%% chance to wear it out.",
   "forkres.void_miner.emi.output": "Makes the deposit's raw ores",
-  "forkres.void_miner.emi.boost": "Ores per run: %sx of %s",
+  "forkres.void_miner.emi.boost": "Ores per run: %sx base (%s)",
   "forkres.void_miner.emi.power": "Power: 1A per parallel",
   "forkres.void_miner.emi.power_tier": "at the deposit's tier",
   "forkres.void_miner.fail.no_deposit": "No ore deposit in this chunk",
