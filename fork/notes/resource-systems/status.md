@@ -8,9 +8,9 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 |---|---|---|---|---|
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted on origin; local deleted once wt-e0 switches | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
 | E0.1 harness follow-up | in progress (assigned to the E0 session) | same as E0 | `fork-res/e0-1-harness` in `../wt-e0` | none yet |
-| E1 void miner | proposed, waiting for the owner to start the card (task_a7076dac) | none | `fork-res/e1-void-miner` in `../wt-e1` | none |
-| E2 space elevator | proposed, waiting for the owner to start the card (task_6cda1680) | none | `fork-res/e2-space-elevator` in `../wt-e2` | none |
-| E3 star lifter | proposed, waiting for the owner to start the card (task_ed0cd519) | none | `fork-res/e3-star-lifter` in `../wt-e3` | none |
+| E1 void miner | in progress | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E2 space elevator | in progress; tether material proposal due to coordinator | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | none |
+| E3 star lifter | in progress | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | none |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`.
 
@@ -38,7 +38,7 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Blockers and questions for the owner
 
-- The app refuses to start sessions from an automated turn (heartbeat or another session's message), so E1 to E3 are proposal cards. The owner starts them with a click, or by telling the coordinator "start them".
+- None open. (The app refuses to start sessions from automated turns; the owner started E1 to E3 from cards on 2026-12-07.)
 
 ## Notes for the owner at the end
 
@@ -46,5 +46,6 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Log
 
+- 2026-12-07: Owner started E1, E2, E3.
 - 2026-12-07: E0 gate PASS; merged as 4d2f3ef7. E0.1 assigned. E1 to E3 proposed as cards.
 - 2026-12-07: Coordinator started. Read handoff, spec, rubric, briefs. Started E0.
