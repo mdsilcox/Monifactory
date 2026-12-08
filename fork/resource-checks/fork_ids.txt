@@ -2,8 +2,9 @@
 # these to have a producer outside the fork, but only if no flag-off recipe mentions them. One regex per line,
 # matched against the id without its i:/f: prefix. Each system adds its own ids here.
 forkres
-# Void miner (E1): its casings, glass, trim and drill head (kubejs:void_...) and its controllers (gtceu:void_miner_mk1..4)
-^(kubejs|gtceu):void_
+# Void miner (E1): its casings, glass and trim (kubejs:void_miner_...), drill head and controllers (gtceu:void_miner_mk1..4)
+^kubejs:void_(miner_|drill_head$)
+^gtceu:void_miner_mk[1-4]$
 # Star lifter (E3): machines, casings, glass, containment fluid and stellar plasmas
 ^gtceu:star_lifter
 ^kubejs:star_lifter_

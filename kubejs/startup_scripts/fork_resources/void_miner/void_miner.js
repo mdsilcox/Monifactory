@@ -76,7 +76,7 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
     // turns the line into "Format error".
     GTRecipeTypes.get("void_miner")
         .addDataInfo(data => L.format("forkres.void_miner.emi.output"))
-        .addDataInfo(data => L.format("forkres.void_miner.emi.boost", `${data.getInt("forkres_boost") / 100}`))
+        .addDataInfo(data => L.format("forkres.void_miner.emi.boost", `${data.getInt("forkres_boost") / 100}`, `${VoidMiner.ORES_PER_RUN}`))
         .addDataInfo(data => L.format("forkres.void_miner.emi.power"))
         .addDataInfo(data => L.format("forkres.void_miner.emi.power_tier"));
 

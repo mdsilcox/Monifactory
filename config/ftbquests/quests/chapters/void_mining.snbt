@@ -164,7 +164,7 @@
 		{
 			dependencies: ["E3D14DD5343F88E3"]
 			description: [
-				"The &dMk II&r, in tungstensteel, opens the &6Tungsten Deposit&r in the End and every deposit on &cMars&r, &eVenus&r and &7Mercury&r. It runs &f2 parallels&r if its energy hatches can carry them."
+				"The &dMk II&r, in tungstensteel, opens the &6Tungsten Deposit&r in the End, every deposit on &cMars&r and &eVenus&r, and &7Mercury&r's except its platinum group and thorium, which need a Mk III. It runs &f2 parallels&r if its energy hatches can carry them."
 			]
 			hide_until_deps_visible: true
 			id: "EBCBC4D7064759C7"
