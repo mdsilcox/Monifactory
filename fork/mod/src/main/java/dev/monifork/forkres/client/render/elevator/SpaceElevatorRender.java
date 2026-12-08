@@ -54,6 +54,10 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
     /** Pods climb from the column to this height above the anchor, fading out as they leave. */
     static final float POD_CEILING = 150;
 
+    /** Animation periods, in ticks. */
+    static final float PULSE_PERIOD = 440, BLINK_PERIOD = 60, WAYSTATION_PERIOD = 1600, RING_PERIOD = 200,
+            POD_PERIOD = 400;
+
     static final int TETHER = 0x23305E;      // Zenithium
     static final int TETHER_GLOW = 0x8FE3FF; // Zenithium's secondary color
     static final int NAV_LIGHT = 0xFF3B30;
@@ -129,7 +133,6 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
     protected void draw(RenderContext ctx) {
         MetaMachine machine = ctx.machine();
         float run = stepRun(machine);
-        float t = ctx.time();
         float topLocal = (float) (topWorldY(machine) - anchorWorld(machine).y);
         int module = moduleOf(ctx);
 
@@ -187,10 +190,10 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         Vector3f to = new Vector3f(0, Math.min(topLocal, 260), 0);
         RenderKit.beam(ctx, vc, from, to, tetherHalfWidth() * 2.2f, TETHER_GLOW, TETHER_GLOW, core, 0);
         int pulses = ctx.byLod(10, 6, 3);
-        // A fixed speed: scaling world time by a fading factor would make the pulses jump while it fades.
-        float speed = 0.5f;
+        // A fixed speed (220 blocks in 440 ticks); only the brightness follows the run fade.
+        float climb = phase(ctx, PULSE_PERIOD) * 220f;
         for (int i = 0; i < pulses; i++) {
-            float y = COLUMN_TOP + ((t(ctx) * speed + i * 37f) % 220f);
+            float y = COLUMN_TOP + ((climb + i * 37f) % 220f);
             float a = (0.25f + 0.45f * run) * (1 - y / 240f);
             RenderKit.glow(ctx, vc, 0, y, 0, 0.6f + 0.3f * tier, TETHER_GLOW, a, 8);
         }
@@ -198,7 +201,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
 
     // Blinking red lights every 24 blocks up the tether, like a radio mast: they make it read as built by day.
     private void drawNavLights(RenderContext ctx, VertexConsumer vc, float topLocal) {
-        float blink = Mth.sin(t(ctx) * 0.1f) > 0.2f ? 1 : 0.15f;
+        float blink = phase(ctx, BLINK_PERIOD) < 0.4f ? 1 : 0.15f;
         int count = ctx.byLod(10, 7, 5);
         for (int i = 0; i < count; i++) {
             float y = COLUMN_TOP + 1 + i * 24f;
@@ -225,13 +228,14 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
             float y = waystationY(s);
             float radius = 3.5f + 1.5f * tier - s;
             int color = module < 0 ? TETHER_GLOW : MODULE_COLORS[module];
-            Quaternionf spin = new Quaternionf().rotateY(t(ctx) * 0.004f * (s % 2 == 0 ? 1 : -1));
+            float turn = phase(ctx, WAYSTATION_PERIOD) * Mth.TWO_PI * (s % 2 == 0 ? 1 : -1);
+            Quaternionf spin = new Quaternionf().rotateY(turn);
             Matrix4f pose = new Matrix4f(ctx.pose()).translate(0, y, 0);
             ringAt(ctx, glow, pose, spin, radius, 0.6f, RenderKit.mix(TETHER_GLOW, color, run),
                     0.30f + 0.35f * run, ringSeg);
             // Spokes: four beams from the hub to the ring.
             for (int k = 0; k < 4; k++) {
-                float a = k * Mth.HALF_PI + t(ctx) * 0.004f * (s % 2 == 0 ? 1 : -1);
+                float a = k * Mth.HALF_PI + turn;
                 RenderKit.beam(ctx, glow, new Vector3f(0, y, 0),
                         new Vector3f(Mth.cos(a) * radius, y, Mth.sin(a) * radius), 0.12f,
                         TETHER_GLOW, TETHER_GLOW, 0.25f, 0.1f);
@@ -250,13 +254,15 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
             float level = active ? run : 0;
             float radius = 2.5f + 0.75f * i; // clears the 3x3 anchor column (corners at 2.12)
             float y = i == 2 ? 3.6f : 0.5f; // Mk II's third ring floats around the collar above the roof
-            Quaternionf spin = new Quaternionf().rotateY(t(ctx) * 0.03f * level * (i % 2 == 0 ? 1 : -1));
+            // Only the running module's ring turns; it turns at a fixed rate and fades in, never speeds up.
+            float turn = active ? phase(ctx, RING_PERIOD) * Mth.TWO_PI * (i % 2 == 0 ? 1 : -1) : 0;
+            Quaternionf spin = new Quaternionf().rotateY(turn);
             Matrix4f pose = new Matrix4f(ctx.pose()).translate(0, y, 0);
             ringAt(ctx, vc, pose, spin, radius, 0.35f, color, 0.08f + 0.5f * level, seg);
             if (level > 0 && ctx.lod() < 2) {
                 int lights = 2 + 2 * tier;
                 for (int k = 0; k < lights; k++) {
-                    float a = k * Mth.TWO_PI / lights + t(ctx) * 0.03f * (i % 2 == 0 ? 1 : -1);
+                    float a = k * Mth.TWO_PI / lights + turn;
                     RenderKit.glow(ctx, vc, Mth.cos(a) * radius, y, Mth.sin(a) * radius, 0.3f, color,
                             0.7f * level, 6);
                 }
@@ -304,8 +310,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
 
     /** Pod i: {height, visibility 0 to 1, direction (+1 up, -1 down)}. Each runs a triangle wave on the tether. */
     private float[] pod(RenderContext ctx, int i, int pods) {
-        float period = 400f; // ticks for a round trip
-        float phase = ((t(ctx) / period) + (float) i / pods) % 1f;
+        float phase = (phase(ctx, POD_PERIOD) + (float) i / pods) % 1f;
         boolean up = phase < 0.5f;
         float f = up ? phase * 2 : (1 - phase) * 2; // 0 at the column, 1 at the ceiling
         float eased = f * f * (3 - 2 * f);
@@ -314,8 +319,16 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         return new float[] { y, visible, up ? 1 : -1 };
     }
 
-    private static float t(RenderContext ctx) {
-        return ctx.time();
+    /**
+     * 0 to 1 through a cycle of {@code periodTicks}. Every animation goes through here, so it can move to the
+     * render base's exact phase helper in one place. Computed from the whole game tick (a long) so it stays smooth
+     * in old worlds, plus the partial tick.
+     */
+    private static float phase(RenderContext ctx, float periodTicks) {
+        long tick = ctx.machine().getLevel() == null ? 0 : ctx.machine().getLevel().getGameTime();
+        float partial = ctx.time() - (float) Math.floor(ctx.time());
+        double cycle = (tick % (long) periodTicks + partial) / periodTicks;
+        return (float) (cycle - Math.floor(cycle));
     }
 
     private static void ringAt(RenderContext ctx, VertexConsumer vc, Matrix4f pose, Quaternionf rotation,
