@@ -20,7 +20,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | free | 2026-12-07 |
+| Minecraft client (this PC) | E0.1: `run.ps1 --baseline`, 9 Docker boots, no client | 2026-12-07 |
 | `ssh dev` | free | |
 
 ## Decisions (coordinator, within the spec)
