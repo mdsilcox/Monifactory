@@ -92,7 +92,7 @@
 				#Uses ResourceLocation to identify it
 				#Example 1: "minecraft:chest" - Ignores chests only
 				#Example 2: "ae2:*" - ignores all Block entities from Applied Energetics 2
-				whitelist = ["waterframes:*"]
+				whitelist = ["waterframes:*", "gtceu:void_miner_mk1", "gtceu:void_miner_mk2", "gtceu:void_miner_mk3", "gtceu:void_miner_mk4", "gtceu:space_elevator", "gtceu:space_elevator_mk2", "gtceu:star_lifter", "gtceu:star_lifter_mk2"]
 
 		[embeddiumplus.performance.fastModels]
 			#Toggles FastBeds feature
