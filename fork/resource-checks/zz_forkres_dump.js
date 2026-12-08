@@ -107,7 +107,10 @@ function forkResDumpWorld() {
             if (!stack.isEmpty()) outputs.push(String(stack.getId()));
         });
         const dims = [];
-        if (def.dimensionFilter != null) def.dimensionFilter.forEach(d => dims.push(String(d.location())));
+        // dimensionFilter is both a public field and a method: Rhino hands back a method object for the bare name,
+        // with the field only as its default value, so call the method.
+        const filter = def.dimensionFilter();
+        if (filter != null) filter.forEach(d => dims.push(String(d.location())));
         const info = tiers[id] || {};
         deposits.push({
             id: id, dimensions: dims, materials: materials, outputs: info.outputs || outputs,
