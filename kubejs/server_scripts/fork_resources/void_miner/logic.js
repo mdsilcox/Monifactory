@@ -75,6 +75,21 @@ const VoidMinerLogic = {
     },
 
     cancel: (key, args) => VoidMinerJava.ModifierFunction.cancel(Text.translatable(key, args || [])),
+
+    /**
+     * Runs fn, and on a script error logs it (once until the next reload) and returns null, so a fault idles the
+     * miner instead of crashing the server tick it runs in.
+     */
+    guard: fn => {
+        try {
+            return fn();
+        } catch (e) {
+            if (!VoidMinerLogic.warned) console.error(`void miner: ${e}`);
+            VoidMinerLogic.warned = true;
+            return null;
+        }
+    },
+    warned: false,
 };
 
 VoidMiner.DEPOSITS.forEach(d => {
@@ -85,7 +100,7 @@ VoidMiner.DEPOSITS.forEach(d => {
     VoidMinerLogic.deposits[`kubejs:${d.id}`] = { id: d.id, mk: d.mk, ores: ores };
 });
 
-global.voidMinerModify = (machine, recipe) => {
+const voidMinerModify = (machine, recipe) => {
     const J = VoidMinerJava;
     const L = VoidMinerLogic;
     const level = machine.getLevel();
@@ -118,12 +133,16 @@ global.voidMinerModify = (machine, recipe) => {
 
     // The run as this chunk makes it: the deposit's raw ores, the deposit tier's power and its colors for the
     // rift render (RecipeColors reads forkres_colors from the synced recipe data).
-    const fillIn = r => {
+    const fillIn = r => VoidMinerLogic.guard(() => {
         const out = r.copy();
         const items = new J.ArrayList();
         dep.ores.forEach((o, i) => {
             const stack = J.ChemicalHelper.get(rawPrefix, o.material, counts[i]);
-            if (!stack.isEmpty()) items.add(new J.Content(J.SizedIngredient.create(stack), 10000, 10000, 0));
+            // The overload by name: an ItemStack also passes for an Ingredient, and Rhino won't choose.
+            if (!stack.isEmpty()) {
+                items.add(new J.Content(J.SizedIngredient["create(net.minecraft.world.item.ItemStack)"](stack),
+                    10000, 10000, 0));
+            }
         });
         out.outputs.put(J.ItemRecipeCapability.CAP, items);
         J.EURecipeCapability.putEUContent(out.tickInputs, new J.EnergyStack(eut, parallels));
@@ -132,7 +151,7 @@ global.voidMinerModify = (machine, recipe) => {
         out.data.put("forkres_colors", NBT.intArrayTag(dep.ores.map(o => o.color)));
         out.data.putInt("forkres_mk", dep.mk);
         return out;
-    };
+    });
     // Parallels multiply the fluids and the ores; the circuit isn't consumed and the drill head wears by one roll a
     // run, so neither grows. The power is already set per parallel above.
     return J.ModifierFunction.builder()
@@ -143,6 +162,9 @@ global.voidMinerModify = (machine, recipe) => {
 };
 
 // Numbers go into Text.translatable as strings: Rhino hands a bare JS number to Object... as a Double ("3.0").
+global.voidMinerModify = (machine, recipe) =>
+    VoidMinerLogic.guard(() => voidMinerModify(machine, recipe)) || VoidMinerJava.ModifierFunction.NULL;
+
 global.voidMinerDisplay = (machine, lines) => {
     const L = VoidMinerLogic;
     const level = machine.getLevel();

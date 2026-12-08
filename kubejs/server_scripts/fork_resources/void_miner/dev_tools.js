@@ -14,7 +14,6 @@
 // A function, not a bare block: Rhino reports a top-level block's const as a redeclaration (AGENTS.md).
 if (global.forkResDev) (() => {
     const VoidMinerTest = {
-        FluidStack: Java.loadClass("net.minecraftforge.fluids.FluidStack"),
         miners: {},
         HATCH_TIER: { 1: "hv", 2: "ev", 3: "luv", 4: "zpm" },
         BLOCKS: {
@@ -70,15 +69,15 @@ if (global.forkResDev) (() => {
             [at(2, 0), m.mk >= 2 ? at(R, 1) : null].forEach(h => {
                 if (h != null && h.energyContainer) h.energyContainer.setEnergyStored(h.energyContainer.getEnergyCapacity());
             });
-            const fill = (h, fluid) => {
-                // From NBT: Rhino finds the (Fluid, int) constructor ambiguous.
-                if (h != null && h.tank) {
-                    h.tank.setFluidInTank(0, VoidMinerTest.FluidStack.loadFluidStackFromNBT(
-                        NBT.toTagCompound({ FluidName: fluid, Amount: h.tank.getTankCapacity(0) })));
-                }
+            // Tanks are topped up with a data command: in this script the hatch tank's fill, fillInternal and
+            // setFluidInTank all leave it empty, and Rhino finds the FluidStack(Fluid, int) constructor ambiguous.
+            const fill = (dx, dz, fluid) => {
+                if (at(dx, dz) == null) return;
+                m.level.getServer().runCommandSilent(`execute in ${m.level.getDimension()} run data modify block `
+                    + `${m.x + dx} ${m.y} ${m.z + dz} tank.storages[0].p set value {FluidName:"${fluid}",Amount:64000}`);
             };
-            fill(at(-2, 0), "gtceu:drilling_fluid");
-            fill(at(-R, 2), "kubejs:molten_cryotheum");
+            fill(-2, 0, "gtceu:drilling_fluid");
+            fill(-R, 2, "kubejs:molten_cryotheum");
             const bus = at(-1, 0);
             if (bus != null) {
                 inv = bus.getInventory();
