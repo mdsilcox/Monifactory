@@ -612,12 +612,12 @@ data merge block 54 150 9 {voltage:131072L,amps:16,setTier:7,active:1b}
 # Rocket fuel for Mk II's freight: a creative tank pushing into its input hatch.
 setblock 51 150 9 gtceu:creative_tank
 data merge block 51 150 9 {stored:{Amount:1000,FluidName:"gtceu:rocket_fuel"},lockedFluid:{Amount:1000,FluidName:"gtceu:rocket_fuel"},storedAmount:1000L,autoOutputFluids:1b,outputFacingFluids:"south",mBPerCycle:1000,ticksPerCycle:1}
-# Hoppers feed the input buses. Mk I: four pump modules, circuit 3 (noble gases). Mk II: four freight modules,
+# Hoppers feed the input buses. Mk I: four pump modules, circuit 13 (noble gases). Mk II: four freight modules,
 # the Glacio sample, circuit 4. Empty a hopper and swap the bus to idle a machine (see the README).
 setblock 33 150 9 minecraft:hopper[facing=south]
 setblock 49 150 9 minecraft:hopper[facing=south]
 item replace block 33 150 9 container.0 with kubejs:space_elevator_pump_module 4
-item replace block 33 150 9 container.1 with gtceu:programmed_circuit{Configuration:3}
+item replace block 33 150 9 container.1 with gtceu:programmed_circuit{Configuration:13}
 item replace block 49 150 9 container.0 with kubejs:space_elevator_freight_module 4
 item replace block 49 150 9 container.1 with kubejs:space_elevator_sample_glacio
 item replace block 49 150 9 container.2 with gtceu:programmed_circuit{Configuration:4}
