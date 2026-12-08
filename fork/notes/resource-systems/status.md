@@ -9,7 +9,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0 foundation | merged into `main` (4d2f3ef7) | `local_6cd80b78-61e3-4465-b344-d45e9669d08b` (e0-foundation) | deleted locally and on origin | V8 T8 R9 B8 P8 C9 Perf8 Code8, PASS |
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E0.2 casing color and crash fix | merged into `main` (8ec53928) | same as E0 | deleted locally and on origin | Rules 9, Clarity 9, Perf 9, Code 8, PASS |
-| E1 void miner | `--baseline` run done (1 KubeJS error line per flag-on boot, fixing offline); queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
+| E1 void miner | `--baseline 8ec53928` run done at a70fe0d9: 0 KubeJS errors in 9 boots, 51 deposits, checks pass except check 1 on E2's 6 accepted plunger recipes; queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | merged into `main` (90f01112); idle freeze and checks-only rerun verified by coordinator | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | deleted locally and on origin (`../wt-e2` detached) | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
 | E3 star lifter | second gate PASS at 93e98b47; merge after the reshoot (5 near running shots on the cell fix, plus brighter idle rings and 2 idle shots) | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V8 T8 R10 B8 P8 C9 Perf8 Code9, PASS (2nd) |
 
@@ -21,10 +21,10 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | E1: one `--mode normal` boot to prove the dump fix, then full `--baseline main` | 2026-12-08 |
+| Minecraft client (this PC) | E3: reshoot on 46819620 (near and far running, 2 idle near, FPS), about 10 min | 2026-12-08 |
 | `ssh dev` | free | |
 
-Queue for the slot: E3 retakes 5 near running shots after the star body fix (about 10 min, client only), then E1 `--serve` in-game session (long).
+Queue for the slot: E1 `--serve` in-game session (long), after E3's reshoot.
 
 ## Decisions (coordinator, within the spec)
 
