@@ -11,7 +11,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0.2 casing color and crash fix | merged into `main` (8ec53928) | same as E0 | deleted locally and on origin | Rules 9, Clarity 9, Perf 9, Code 8, PASS |
 | E1 void miner | `--baseline` run done (1 KubeJS error line per flag-on boot, fixing offline); queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | merged into `main` (90f01112); idle freeze and checks-only rerun verified by coordinator | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | deleted locally and on origin (`../wt-e2` detached) | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
-| E3 star lifter | gate FAIL at 5f58370d on Visuals 7; all five fixes at 10ad5e12 (dormant ember, ray clamp, hot star body, LOD 16/48, middle depth 8000 mB and 62 units per 1000 mB); queued for slot | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
+| E3 star lifter | gate FAIL at 5f58370d on Visuals 7; fix round run done (baseline PASS, idle and running shots, FPS and TPS, EMI ok); fixing dark flecks on the star body (depth sorting), then 5 shots and resubmit | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
@@ -21,10 +21,10 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | E3: fix round at 65e6a002 (`--baseline`, shots, FPS and TPS, EMI), about 35 min | 2026-12-08 |
+| Minecraft client (this PC) | E1: one `--mode normal` boot to prove the dump fix, then full `--baseline main` | 2026-12-08 |
 | `ssh dev` | free | |
 
-Queue for the slot: E1 next (one `--mode normal` boot to prove its dump fix, full `--baseline`, then `--serve` in-game session, long).
+Queue for the slot: E3 retakes 5 near running shots after the star body fix (about 10 min, client only), then E1 `--serve` in-game session (long).
 
 ## Decisions (coordinator, within the spec)
 
