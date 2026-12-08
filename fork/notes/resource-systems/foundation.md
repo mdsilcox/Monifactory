@@ -342,6 +342,9 @@ error count. `out\<mode>\base\ref.txt` names the ref and commit the baseline was
 still resolves to the commit in `ref.txt` (the base `gtceu.yaml` is read from that commit too), so it never
 compares against a stale or different baseline.
 
+`--checks-only` reads `fork_ids.txt`, `forbidden.txt` and `tiers.py` from the current checkout; run it from the
+branch that produced the dumps.
+
 Rebase (or merge `main` into) the branch before submitting: the baseline is `main` as it is at run time, so if
 another lane merged first, its recipes are "missing" from the branch and check 1 fails until the branch has them.
 
