@@ -119,18 +119,26 @@ def eu_per_tick(j):
     return total
 
 
+def chance_of(e):
+    """An output's chance out of 1. Chance 0 means never (as checks.py reads it), a missing chance always."""
+    chance = e.get("chance")
+    return 1.0 if chance is None else chance / 10000
+
+
 def units_made(j, mat):
-    """How many units of material mat a recipe makes: dusts count 1, fluids 1 per 1000 mB, chances averaged."""
+    """How many units of material mat a recipe makes: a dust or ingot counts 1 (a small dust 1/4, a tiny one 1/9),
+    a fluid 1 per 1000 mB, chanced outputs by their chance."""
+    per_item = {f"{mat}_dust": 1.0, f"{mat}_ingot": 1.0, f"small_{mat}_dust": 0.25, f"tiny_{mat}_dust": 1 / 9}
     units = 0.0
     for e in entries(j, "outputs", "item"):
         c = e.get("content") or {}
         item = (c.get("ingredient") or {}).get("item") or c.get("item")
-        if item and item.startswith("gtceu:") and re.fullmatch(rf"{mat}_dust", item.split(":")[1]):
-            units += (c.get("count") or 1) * (e.get("chance", 10000) or 10000) / 10000
+        if item and item.startswith("gtceu:") and item.split(":")[1] in per_item:
+            units += (c.get("count") or 1) * per_item[item.split(":")[1]] * chance_of(e)
     for e in entries(j, "outputs", "fluid"):
         c = e.get("content") or {}
         if any(v.get("fluid") == f"gtceu:{mat}" for v in c.get("value") or []):
-            units += (c.get("amount") or 0) / 1000 * (e.get("chance", 10000) or 10000) / 10000
+            units += (c.get("amount") or 0) / 1000 * chance_of(e)
     return units
 
 
@@ -227,8 +235,13 @@ def check_mode(out, mode, rep):
         return
     lifted = sum((e.get("content") or {}).get("amount") or 0 for e in entries(lift, "outputs", "fluid"))
     sep_in = sum((e.get("content") or {}).get("amount") or 0 for e in entries(sep, "inputs", "fluid"))
-    cost = eu_per_tick(lift) * lift["duration"] * sep_in / lifted + eu_per_tick(sep) * sep["duration"]
     units = sum(units_made(sep, m) for m in PRODUCTS["middle"])
+    readable = lifted > 0 and sep_in > 0 and units > 0 and lift.get("duration") and sep.get("duration")
+    rep.check("5. middle: plasma lifted, plasma separated and products all read from the dump", bool(readable),
+              f"lifted {lifted}, separated {sep_in}, units {units}")
+    if not readable:
+        return
+    cost = eu_per_tick(lift) * lift["duration"] * sep_in / lifted + eu_per_tick(sep) * sep["duration"]
     per_unit = cost / units
     print(f"  middle: {cost / 1e6:.1f}M EU per {sep_in} mB for {units:g} units, {per_unit / 1e6:.2f}M EU a unit")
     for mat in sorted(PRODUCTS["middle"]):

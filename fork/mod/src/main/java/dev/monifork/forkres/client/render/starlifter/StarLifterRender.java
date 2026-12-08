@@ -83,6 +83,15 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private static final float[] DISC_MU = new float[DISC_R.length];
     private static final int DISC_SEGMENTS = 20;
     private static final float[] DISC_COS = new float[DISC_SEGMENTS + 1], DISC_SIN = new float[DISC_SEGMENTS + 1];
+    /** How far toward the camera the disc sits, as a share of its radius: where the sphere's face would be. */
+    private static final float DISC_FORWARD = 0.6f;
+    /**
+     * Convection cells: rim points per cap, floats per cell (center then rim, x y z each), and the facing at which a
+     * cell starts to show and is fully shown. A cap fading in at facing 0.5 has its rim at facing 0.29 or more, so
+     * it stays inside the body's silhouette.
+     */
+    private static final int CELL_RIM = 6, CELL_FLOATS = 3 * (1 + CELL_RIM);
+    private static final float CELL_FROM = 0.5f, CELL_FULL = 0.7f;
 
     static {
         for (int i = 0; i < DISC_R.length; i++) DISC_MU[i] = (float) Math.sqrt(1 - DISC_R[i] * DISC_R[i]);
@@ -99,6 +108,8 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     private final List<Vector3f> nodes = new ArrayList<>();
     /** Points spread evenly over the unit sphere, for the boiling surface. */
     private final Vector3f[] granules = new Vector3f[GRANULES];
+    /** The convection cells' caps on the unit sphere, one per even granule, built once (see CELL_FLOATS). */
+    private final float[] cells = new float[GRANULES / 2 * CELL_FLOATS];
     /** Per machine: 0 idle to 1 running, for the cross-fade between the dormant and live looks. */
     private final Map<MetaMachine, float[]> runs = new WeakHashMap<>();
 
@@ -123,6 +134,26 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
             float y = 1 - 2 * (i + 0.5f) / GRANULES;
             float r = Mth.sqrt(1 - y * y);
             granules[i] = new Vector3f(Mth.cos(golden * i) * r, y, Mth.sin(golden * i) * r);
+        }
+        // Each cell: a cap of angular radius 0.13 to 0.21 round an even granule, its rim on the unit sphere.
+        for (int i = 0, c = 0; i < GRANULES; i += 2, c += CELL_FLOATS) {
+            Vector3f g = granules[i];
+            Vector3f t1 = new Vector3f(g).cross(Math.abs(g.y) > 0.9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0))
+                    .normalize();
+            Vector3f t2 = new Vector3f(g).cross(t1).normalize();
+            float size = 0.13f + 0.08f * hash(i + 7);
+            float ca = Mth.cos(size), sa = Mth.sin(size);
+            cells[c] = g.x;
+            cells[c + 1] = g.y;
+            cells[c + 2] = g.z;
+            for (int k = 0; k < CELL_RIM; k++) {
+                float th = Mth.TWO_PI * k / CELL_RIM;
+                Vector3f p = new Vector3f(g).mul(ca)
+                        .add(new Vector3f(t1).mul(Mth.cos(th) * sa)).add(new Vector3f(t2).mul(Mth.sin(th) * sa));
+                cells[c + 3 + 3 * k] = p.x;
+                cells[c + 4 + 3 * k] = p.y;
+                cells[c + 5 + 3 * k] = p.z;
+            }
         }
     }
 
@@ -188,8 +219,9 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
     @Override
     protected void draw(RenderContext ctx) {
         MetaMachine machine = ctx.machine();
-        float[] run = runs.computeIfAbsent(machine, m -> new float[1]);
         boolean lifting = machine instanceof IRecipeLogicMachine rlm && rlm.getRecipeLogic().isWorking();
+        // First sight (joining, a chunk loading): start in the machine's current state, not cross-fading into it.
+        float[] run = runs.computeIfAbsent(machine, m -> new float[] { lifting ? 1 : 0 });
         run[0] = StarLifterIdle.step(run[0], lifting, Minecraft.getInstance().getDeltaFrameTime(), fadeTicks());
 
         float dormant = StarLifterIdle.dormant(run[0]) * ctx.fade();
@@ -245,9 +277,10 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
 
         // The body first: a solid ball, so the star has a surface and hides the far side of its streams. Hot and
         // nearly white where it faces the camera, falling off to a deep limb. Up close a sphere; beyond that a flat
-        // disc shaded the same way, which looks the same from there at a fraction of the cost. Dark convection
-        // cells go on top, still in the solid pass. Asking the buffer source for another render type ends this
-        // one's batch, so no consumer is kept across types.
+        // disc shaded the same way, set forward toward the camera like the sphere's face so it hides the glows
+        // behind it the same way, at a fraction of the cost. Dark convection cells lie on the sphere's surface,
+        // still in the solid pass. Asking the buffer source for another render type ends this one's batch, so no
+        // consumer is kept across types.
         int core = RenderKit.brighten(ctx.color(0), 0.82f);
         int limb = RenderKit.mix(ctx.color(1), 0x000000, 0.35f);
         float alpha = 0.97f * ctx.fade();
@@ -295,34 +328,40 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
         }
     }
 
-    /** The same shading on a flat camera-facing disc: the body beyond near detail, and the dormant ember. */
+    /**
+     * The same shading on a flat camera-facing disc: the body beyond near detail, and the dormant ember. It sits
+     * {@code DISC_FORWARD} of its radius toward the camera, where the sphere's face would be, so glows drawn round
+     * the star's center are hidden behind it as they are behind the sphere, instead of adding over its face.
+     */
     private static void drawDisc(RenderContext ctx, VertexConsumer vc, float radius, int core, int limb, float alpha) {
         if (alpha <= 0.002f) return;
         Vector3f r = ctx.billboardRight(), u = ctx.billboardUp();
+        Vector3f o = new Vector3f(ctx.viewDir()).mul(-DISC_FORWARD * radius);
         Matrix4f pose = ctx.pose();
         for (int ring = 0; ring < DISC_R.length - 1; ring++) {
             float r0 = DISC_R[ring] * radius, r1 = DISC_R[ring + 1] * radius;
             int c0 = RenderKit.mix(limb, core, limbShade(DISC_MU[ring]));
             int c1 = RenderKit.mix(limb, core, limbShade(DISC_MU[ring + 1]));
             for (int i = 0; i < DISC_SEGMENTS; i++) {
-                discVertex(vc, pose, r, u, r0, i, c0, alpha);
-                discVertex(vc, pose, r, u, r0, i + 1, c0, alpha);
-                discVertex(vc, pose, r, u, r1, i + 1, c1, alpha);
-                discVertex(vc, pose, r, u, r1, i, c1, alpha);
+                discVertex(vc, pose, o, r, u, r0, i, c0, alpha);
+                discVertex(vc, pose, o, r, u, r0, i + 1, c0, alpha);
+                discVertex(vc, pose, o, r, u, r1, i + 1, c1, alpha);
+                discVertex(vc, pose, o, r, u, r1, i, c1, alpha);
             }
         }
     }
 
-    private static void discVertex(VertexConsumer vc, Matrix4f pose, Vector3f r, Vector3f u, float radius, int i,
-                                   int rgb, float alpha) {
+    private static void discVertex(VertexConsumer vc, Matrix4f pose, Vector3f o, Vector3f r, Vector3f u, float radius,
+                                   int i, int rgb, float alpha) {
         float a = DISC_COS[i] * radius, b = DISC_SIN[i] * radius;
-        RenderKit.vertex(vc, pose, r.x * a + u.x * b, r.y * a + u.y * b, r.z * a + u.z * b, rgb, alpha);
+        RenderKit.vertex(vc, pose, o.x + r.x * a + u.x * b, o.y + r.y * a + u.y * b, o.z + r.z * a + u.z * b, rgb,
+                alpha);
     }
 
     /**
      * The glowing limb: light added round the star's edge, strongest at the rim and gone toward the middle, so the
      * hot face stays clean and the ball has a burning edge. Up close a shell that brightens where it is seen edge
-     * on (its far half is hidden by the solid body); beyond that a soft ring round the disc.
+     * on (its far half is hidden by the solid body); beyond that a soft ring just in front of the disc's rim.
      */
     private void drawLimb(RenderContext ctx, VertexConsumer glow, float s, int rgb, float alpha) {
         if (alpha <= 0.002f) return;
@@ -339,38 +378,47 @@ public class StarLifterRender extends ForkRender<StarLifterRender> {
             return;
         }
         Vector3f r = ctx.billboardRight(), u = ctx.billboardUp();
+        Vector3f o = new Vector3f(ctx.viewDir()).mul(-(DISC_FORWARD * s * 0.98f + 0.02f));
         float in = s * 0.72f, mid = s * 0.99f, out = s * 1.16f;
         for (int i = 0; i < DISC_SEGMENTS; i++) {
-            discVertex(glow, pose, r, u, in, i, rgb, 0);
-            discVertex(glow, pose, r, u, in, i + 1, rgb, 0);
-            discVertex(glow, pose, r, u, mid, i + 1, rgb, alpha);
-            discVertex(glow, pose, r, u, mid, i, rgb, alpha);
-            discVertex(glow, pose, r, u, mid, i, rgb, alpha);
-            discVertex(glow, pose, r, u, mid, i + 1, rgb, alpha);
-            discVertex(glow, pose, r, u, out, i + 1, rgb, 0);
-            discVertex(glow, pose, r, u, out, i, rgb, 0);
+            discVertex(glow, pose, o, r, u, in, i, rgb, 0);
+            discVertex(glow, pose, o, r, u, in, i + 1, rgb, 0);
+            discVertex(glow, pose, o, r, u, mid, i + 1, rgb, alpha);
+            discVertex(glow, pose, o, r, u, mid, i, rgb, alpha);
+            discVertex(glow, pose, o, r, u, mid, i, rgb, alpha);
+            discVertex(glow, pose, o, r, u, mid, i + 1, rgb, alpha);
+            discVertex(glow, pose, o, r, u, out, i + 1, rgb, 0);
+            discVertex(glow, pose, o, r, u, out, i, rgb, 0);
         }
     }
 
     /**
      * Convection cells: soft dark patches drifting with the star's spin over the face turned to the camera, drawn
-     * in the solid pass so they darken the hot surface (light added on a near-white face would not show). Near
-     * detail only.
+     * in the solid pass so they darken the hot surface (light added on a near-white face would not show). Each is a
+     * small cap lying on the sphere just above the body, so none sticks out past the edge or sinks into the ball.
+     * They fade in and out well inside the rim, so they never pop. Near detail only.
      */
     private void drawCells(RenderContext ctx, VertexConsumer tint, float s, int limb) {
         float spin = turn(ctx, 1571);
         float cs = Mth.cos(spin), sn = Mth.sin(spin);
         Vector3f view = ctx.viewDir();
+        Matrix4f pose = ctx.pose();
         int dark = RenderKit.mix(limb, 0x000000, 0.25f);
-        for (int i = 0; i < GRANULES; i += 2) {
-            Vector3f g = granules[i];
-            float x = g.x * cs - g.z * sn, z = g.x * sn + g.z * cs, y = g.y;
-            float facing = -(x * view.x + y * view.y + z * view.z);
-            // Away from the rim only: a patch there would stick out past the edge of the ball.
-            if (facing < 0.45f) continue;
-            float size = s * (0.13f + 0.08f * hash(i + 7));
-            RenderKit.glow(ctx, tint, x * s * 1.004f, y * s * 1.004f, z * s * 1.004f, size, dark,
-                    0.42f * facing * ctx.fade(), 6);
+        float radius = s * 1.004f;
+        for (int c = 0; c < cells.length; c += CELL_FLOATS) {
+            float cx = cells[c] * cs - cells[c + 2] * sn, cz = cells[c] * sn + cells[c + 2] * cs, cy = cells[c + 1];
+            float facing = -(cx * view.x + cy * view.y + cz * view.z);
+            if (facing < CELL_FROM) continue;
+            float alpha = 0.45f * Mth.clamp((facing - CELL_FROM) / (CELL_FULL - CELL_FROM), 0, 1) * ctx.fade();
+            for (int k = 0; k < CELL_RIM; k++) {
+                int a = c + 3 + 3 * k, b = c + 3 + 3 * ((k + 1) % CELL_RIM);
+                RenderKit.vertex(tint, pose, cx * radius, cy * radius, cz * radius, dark, alpha);
+                RenderKit.vertex(tint, pose, cx * radius, cy * radius, cz * radius, dark, alpha);
+                RenderKit.vertex(tint, pose, (cells[a] * cs - cells[a + 2] * sn) * radius, cells[a + 1] * radius,
+                        (cells[a] * sn + cells[a + 2] * cs) * radius, dark, 0);
+                RenderKit.vertex(tint, pose, (cells[b] * cs - cells[b + 2] * sn) * radius, cells[b + 1] * radius,
+                        (cells[b] * sn + cells[b + 2] * cs) * radius, dark, 0);
+            }
         }
     }
 
