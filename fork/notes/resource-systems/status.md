@@ -28,6 +28,8 @@ Queue for the slot: E3 retakes 5 near running shots after the star body fix (abo
 
 ## Decisions (coordinator, within the spec)
 
+- 2026-12-08: Baseline for every lane run and the final run is `--baseline 8ec53928` (last main before any lane merged), not `main`: once a lane is on main, the "before" boot already names its items and check 3's fork-own exemption breaks. Any main commit up to d6dcdc7d is equivalent (only `status.md` changed).
+
 - 2026-12-07: E1 may fix `zz_forkres_dump.js` (bedrock ore deposit dimension loop: Rhino cannot `forEach` the `dimensionFilter` field; use the getter and an iterator) in its own branch as a separate harness-fix commit, since only E1 has deposits to prove it with.
 
 - 2026-12-07: E2 plunger recipes: the Zenithium rod joining `#forge:rods` (6 plunger recipes in check 1) is acceptable, since it only adds a late alternative ingredient. Lanes list such tag expansions and do not edit the harness to hide them.
@@ -61,7 +63,7 @@ The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5
 
 ## Final verification plan
 
-After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (pre-lane main, so all three systems together are compared with the pack before them; lane dumps were booted separately, so this catches interactions), then one boot per pack mode with clean logs, then the report to the owner.
+After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (see the baseline decision) (pre-lane main, so all three systems together are compared with the pack before them; lane dumps were booted separately, so this catches interactions), then one boot per pack mode with clean logs, then the report to the owner.
 
 ## Notes for the owner at the end
 
