@@ -26,6 +26,10 @@ One Minecraft client on this PC at a time, one user of `ssh dev` at a time. Exec
 - 2026-12-07: E0 runs alone first; E1 to E3 start only after E0 is merged into `main`.
 - 2026-12-07: Executors may not edit shared files (`_packmode.js`, `config-overrides/*/gtceu.yaml`, kubejs lang, ftbquests chapter groups, companion mod shared code) without asking. E0 is the exception: its brief builds the flag, the yaml change and the mod skeleton.
 
+## Resume heartbeat
+
+The coordinator session runs an hourly heartbeat (session-only cron, job `815fa5d2`) that resumes the plan after a usage-limit reset and nudges stalled executors. It dies if the coordinator session exits; a fresh coordinator should start from this file.
+
 ## Blockers and questions for the owner
 
 None.
