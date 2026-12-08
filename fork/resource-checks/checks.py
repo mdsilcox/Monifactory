@@ -21,6 +21,10 @@ materials and their generated recipes, changed material flags, ungated fluid vei
 4. No progression items: no new recipe or deposit outputs anything matching forbidden.txt.
 5. Bedrock fluids unchanged: fluid vein definitions are equal before, off and on, and infiniteBedrockOresFluids in
    every boot matches <ref>'s gtceu.yaml.
+
+Each mode ends with "all checks ran": PASS when it got to the end, FAIL naming the exception and its checks.py
+line when it crashed (so a crash is a failed run, never a pass). report.txt is deleted first, so a stale PASS is
+never left behind.
 """
 import json
 import os
@@ -28,6 +32,7 @@ import pickle
 import re
 import subprocess
 import sys
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -169,6 +174,33 @@ def kubejs_errors(logs):
         return None
     return [line.strip() for f in files for line in f.read_text(encoding="utf-8", errors="replace").splitlines()
             if re.search(r"\[(ERROR|FATAL)\]", line)]
+
+
+def hex_color(v):
+    """A color as 6 uppercase hex digits, or None if it can't be read.
+
+    Casing colors reach the dump through KubeJS, which turns a hex string made only of decimal digits ("323232" in
+    casings.json) into the number 323232: the same digits read as decimal, not the RGB value 0x323232 (3289650).
+    So an int from 0 to 999999 is read back as its digits; any other int can only be an RGB value. Anything else
+    (a float, from digits with an E such as "1E5000") is unreadable."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        s = str(v) if 0 <= v <= 999_999 else format(v & 0xFFFFFF, "X")
+    elif isinstance(v, str):
+        s = v.strip().upper().removeprefix("#").removeprefix("0X")
+    else:
+        return None
+    s = s.zfill(6)
+    return s if re.fullmatch(r"[0-9A-F]{6}", s) else None
+
+
+def crash_detail(e):
+    """One line naming an exception and where in checks.py it was raised."""
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == __file__] or \
+        traceback.extract_tb(e.__traceback__)[-1:]
+    where = f" at checks.py:{frames[-1].lineno} in {frames[-1].name}" if frames else ""
+    return f"checks.py crashed{where}: {type(e).__name__}: {e}"
 
 
 def first_tier_name(t):
@@ -335,8 +367,15 @@ def check_mode(out, mode, rep, baseline=None):
     rep.check("casing materials exist", not unknown,
               f"{len(casings)} casings in casings.json" + (f"; unknown materials: {', '.join(unknown)}" if unknown else ""))
     for cid, c in sorted(casings.items()):
-        if c["actual"] is not None and c["actual"].zfill(6) != c["expected"].upper():
-            rep.note(f"warning: casing {cid} is baked #{c['expected']} but {c['material']} is #{c['actual']} in game")
+        if c["actual"] is None:
+            continue
+        want, got = hex_color(c["expected"]), hex_color(c["actual"])
+        if want is None or got is None:
+            rep.note(f"warning: casing {cid}: can't read its colors (casings.json {c['expected']!r}, "
+                     f"game {c['actual']!r})")
+        elif want != got:
+            rep.note(f"warning: casing {cid} is baked #{want} but {c['material']} is #{got} in game")
+    rep.check("all checks ran", True, f"checks 0 to 5 finished for {mode}")
 
 
 def main():
@@ -349,18 +388,32 @@ def main():
     if len(args) < 2:
         sys.exit(__doc__)
     out = Path(args[0])
+    report = out / "report.txt"
+    report.unlink(missing_ok=True)  # an earlier run's RESULT must never stand in for this one
     rep = Report()
-    for mode in args[1:]:
-        try:
-            check_mode(out, mode, rep, baseline)
-        except Exception as e:  # a broken dump is a failed run, not a pass
-            rep.check(f"{mode} run", False, f"{type(e).__name__}: {e}")
+    try:
+        for mode in args[1:]:
+            try:
+                check_mode(out, mode, rep, baseline)
+            except Exception as e:  # a broken dump or a bug here is a failed run, never a pass
+                traceback.print_exc()
+                rep.check("all checks ran", False, f"{crash_detail(e)}; the checks after it did not run for {mode}")
+    except BaseException as e:  # anything else (an interrupt, a crash between modes) still writes a FAIL
+        traceback.print_exc()
+        rep.check("all checks ran", False, crash_detail(e))
     rep.lines.append("\nRESULT: " + ("FAIL" if rep.failed else "PASS"))
     text = "\n".join(rep.lines).lstrip("\n")
-    (out / "report.txt").write_text(text + "\n", encoding="utf-8")
+    report.write_text(text + "\n", encoding="utf-8")
     print(text)
     sys.exit(1 if rep.failed else 0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:  # main() itself failed, for example writing the report: no report, exit 1
+        traceback.print_exc()
+        print("\nRESULT: FAIL (checks.py crashed; see the traceback above)")
+        sys.exit(1)

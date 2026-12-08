@@ -251,6 +251,7 @@ for mode in "${modes[@]}"; do
 done
 
 log "running the checks"
+rm -f "$OUT/report.txt"   # if the checks never run, no earlier report may stand in for this run
 status=0
 docker run --rm -v "$(win "$REPO"):/repo:ro" -v "$(win "$OUT"):/out" python:3.12-slim \
     python /repo/fork/resource-checks/checks.py /out ${baseline:+--baseline "$baseline"} "${modes[@]}" || status=$?
