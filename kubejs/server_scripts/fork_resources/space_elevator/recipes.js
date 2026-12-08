@@ -109,7 +109,8 @@ if (doForkResources) {
                 .circuit(route.circuit)
                 .inputFluids(`gtceu:rocket_fuel ${rates.freight.fuel}`);
             const item = ore => `${ore[0]}x gtceu:raw_${ore[1]}`;
-            recipe.itemOutputs(route.ores.filter(ore => ore.length < 3).map(item));
+            // One call per output: GT's itemOutputs appends, and a JS array can reach the wrong overload.
+            route.ores.filter(ore => ore.length < 3).forEach(ore => recipe.itemOutputs(item(ore)));
             route.ores.filter(ore => ore.length > 2).forEach(ore => recipe.chancedOutput(item(ore), ore[2], 0));
             recipe.addDataNumber("forkres_module", 0)
                 .addDataNumber("forkres_min_tier", route.tier)
@@ -122,8 +123,8 @@ if (doForkResources) {
         rates.pump.sets.forEach(set => {
             const recipe = gt.space_elevator(id(`pump_${set.name}`))
                 .notConsumable("kubejs:space_elevator_pump_module")
-                .circuit(set.circuit)
-                .outputFluids(set.fluids.map(f => `gtceu:${f[0]} ${f[1]}`));
+                .circuit(set.circuit);
+            set.fluids.forEach(f => recipe.outputFluids(`gtceu:${f[0]} ${f[1]}`));
             recipe.addDataNumber("forkres_module", 1)
                 .addDataNumber("forkres_min_tier", set.tier)
                 .addData("forkres_colors", set.colors)

@@ -1,0 +1,261 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "space_elevator"
+	group: "18F0ED1F9A002C08"
+	icon: "gtceu:space_elevator"
+	id: "9382E3CD0DC8917A"
+	order_index: 9
+	quest_links: [ ]
+	quests: [
+		{
+			id: "BF6AECADAFC53A9B"
+			invisible: true
+			rewards: [{
+				auto: "invisible"
+				command: "/ftbquests change_progress @p reset 243B4CCDAD9ACDBA"
+				elevate_perms: true
+				id: "2C5708CD47744F4D"
+				silent: true
+				type: "command"
+			}]
+			tasks: [{
+				id: "817C1A4EA58338CC"
+				stage: "doForkResources"
+				type: "gamestage"
+			}]
+			x: -2.5d
+			y: -3.0d
+		}
+		{
+			id: "243B4CCDAD9ACDBA"
+			invisible: true
+			rewards: [{
+				auto: "invisible"
+				command: "/ftbquests change_progress @p reset BF6AECADAFC53A9B"
+				elevate_perms: true
+				id: "A152117F1FEC1CAE"
+				silent: true
+				type: "command"
+			}]
+			tasks: [{
+				id: "C3C40F007A09544E"
+				stage: "dontForkResources"
+				type: "gamestage"
+			}]
+			x: -2.5d
+			y: -4.0d
+		}
+		{
+			dependencies: ["BF6AECADAFC53A9B"]
+			description: [
+				"A space elevator hangs from a cable no ordinary metal could hold. &6Zenithium&r is the answer: mix &6Naquadah Alloy&r, &6Osmium&r, &6Europium&r and &6Graphene&r dusts in a &aLuV Mixer&r, then blast it at naquadah alloy's heat."
+				""
+				"This whole chapter is optional: everything the elevator makes can still be had the usual way."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "1B78456339538C4F"
+			size: 1.5d
+			subtitle: "The tether alloy"
+			tasks: [
+				{
+					id: "CA449AD57C3A09CA"
+					item: "gtceu:zenithium_ingot"
+					type: "item"
+				}
+			]
+			title: "Zenithium"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["1B78456339538C4F" "BF6AECADAFC53A9B"]
+			description: [
+				"The base station is a &69x9&r hall, 13 blocks tall: about 140 &6Osmium Elevator Casings&r (hatches take some of their places), 55 &6Europium Station Glass&r, 49 &6Zenithium Tether Anchors&r, 20 &6Europium Frames&r for the corners and roof pylons, and a column of 12 &6Zenithium Frames&r rising through the middle."
+				""
+				"Check the controller's structure preview in EMI for the exact layout."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "484CC9F209215E80"
+			tasks: [
+				{
+					count: 130L
+					id: "A7D6C60DBB95333C"
+					item: "kubejs:space_elevator_casing"
+					type: "item"
+				}
+				{
+					count: 49L
+					id: "0D9BB4E103586054"
+					item: "kubejs:space_elevator_anchor_casing"
+					type: "item"
+				}
+				{
+					count: 55L
+					id: "AE65C9406A797727"
+					item: "kubejs:space_elevator_glass"
+					type: "item"
+				}
+				{
+					count: 12L
+					id: "778255A35BD89F12"
+					item: "gtceu:zenithium_frame"
+					type: "item"
+				}
+				{
+					count: 20L
+					id: "AAE905A49F861683"
+					item: "gtceu:europium_frame"
+					type: "item"
+				}
+			]
+			title: "Station Hall"
+			x: 2.5d
+			y: 0.0d
+		}
+		{
+			dependencies: ["484CC9F209215E80" "BF6AECADAFC53A9B"]
+			description: [
+				"Build it in the &aOverworld&r: the station belongs on the ground, and it refuses to run anywhere else."
+				""
+				"Hatches go in any casing of the floor or the roof: an &6Input Bus&r for modules, samples and the circuit, an &6Output Bus&r, a fluid input and output hatch, &6Energy Hatches&r and a maintenance hatch."
+				""
+				"Once formed, the tether climbs from the column far into the sky. It runs nothing by itself: it needs a module."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "B1660EF43C4B8CDE"
+			shape: "gear"
+			size: 2.0d
+			tasks: [
+				{
+					id: "30FBD88FB1E2B4F3"
+					item: "gtceu:space_elevator"
+					type: "item"
+				}
+			]
+			title: "Space Elevator"
+			x: 5.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["B1660EF43C4B8CDE" "BF6AECADAFC53A9B"]
+			description: [
+				"The &6Planetary Freight Module&r sends climber pods up the tether and brings back &6raw ores&r from planets you have already reached. It burns &6Rocket Fuel&r on every trip."
+				""
+				"Modules are never used up. Each one in the input bus adds &a2 parallels&r, up to 8 on a Mk I."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "726DCCC9656A6BD9"
+			tasks: [
+				{
+					id: "0B3E25E41D418810"
+					item: "kubejs:space_elevator_freight_module"
+					type: "item"
+				}
+			]
+			title: "Planetary Freight"
+			x: 7.5d
+			y: -1.5d
+		}
+		{
+			dependencies: ["726DCCC9656A6BD9" "BF6AECADAFC53A9B"]
+			description: [
+				"Each freight route needs that planet's &6Survey Sample&r in the input bus: a sealed cell of the planet's own stone and sand, so you have to fly there first."
+				""
+				"&6Circuit 1&r Mars, &6Circuit 2&r Venus, &6Circuit 3&r Mercury. The sample stays in the bus."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "7476988E59CE5354"
+			tasks: [
+				{
+					id: "638DEDFD8F94F0B7"
+					item: "kubejs:space_elevator_sample_mars"
+					type: "item"
+				}
+				{
+					id: "161E3B086B7DB98D"
+					item: "kubejs:space_elevator_sample_venus"
+					type: "item"
+				}
+				{
+					id: "70D75FA3372A20D3"
+					item: "kubejs:space_elevator_sample_mercury"
+					type: "item"
+				}
+			]
+			title: "Survey Samples"
+			x: 10.0d
+			y: -1.5d
+		}
+		{
+			dependencies: ["B1660EF43C4B8CDE" "BF6AECADAFC53A9B"]
+			description: [
+				"The &6Space Pump Module&r draws gas down from orbit: &6Circuit 1&r helium-3 and helium, &6Circuit 2&r deuterium and hydrogen, &6Circuit 3&r neon, argon, krypton and xenon."
+				""
+				"Like freight, every module adds 2 parallels."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "A2B370FC456EC2C0"
+			tasks: [
+				{
+					id: "8441574FEDE1ABA7"
+					item: "kubejs:space_elevator_pump_module"
+					type: "item"
+				}
+			]
+			title: "Space Pump"
+			x: 7.5d
+			y: 1.5d
+		}
+		{
+			dependencies: ["7476988E59CE5354" "A2B370FC456EC2C0" "BF6AECADAFC53A9B"]
+			description: [
+				"Upgrade the controller with &aZPM&r parts and rebuild the hall in &6Naquadah Alloy Elevator Casings&r with &6Trinium Elevator Trim&r and taller &6Naquadah Alloy&r pylons."
+				""
+				"Mk II runs up to &a32 parallels&r and opens the &bGlacio&r route."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "C2BBA20B69CC8C5C"
+			shape: "gear"
+			size: 2.0d
+			tasks: [
+				{
+					id: "EC6AD266AFE9F0F3"
+					item: "gtceu:space_elevator_mk2"
+					type: "item"
+				}
+			]
+			title: "Space Elevator Mk II"
+			x: 12.5d
+			y: 0.0d
+		}
+		{
+			dependencies: ["C2BBA20B69CC8C5C" "BF6AECADAFC53A9B"]
+			description: [
+				"Glacio's ores (&6Osmiridium&r, &6Iridosmine&r, &6Naquadah&r and more) come home on &6Circuit 4&r. The sample is made from &bGlacio Stone&r and &bPermafrost&r, and the route needs a Mk II."
+			]
+			hide_dependency_lines: false
+			hide_until_deps_visible: true
+			id: "F643487F161FD9E2"
+			tasks: [
+				{
+					id: "9773799AF97E2579"
+					item: "kubejs:space_elevator_sample_glacio"
+					type: "item"
+				}
+			]
+			title: "Glacio Route"
+			x: 15.0d
+			y: 0.0d
+		}
+	]
+	subtitle: ["Optional: freight and gas from orbit"]
+	title: "&bSpace Elevator&r"
+}

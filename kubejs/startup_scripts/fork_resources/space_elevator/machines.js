@@ -28,7 +28,7 @@ global.forkresElevatorCount = (machine, itemId) => {
         let contents = handlers.get(i).getContents();
         for (let j = 0; j < contents.size(); j++) {
             let stack = contents.get(j);
-            if (stack != null && !stack.isEmpty() && String(stack.getItem().arch$registryName()) == itemId) {
+            if (stack != null && !stack.isEmpty() && String(stack.getId()) == itemId) {
                 total += stack.getCount();
             }
         }
@@ -144,8 +144,10 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
             .appearanceBlock(() => Block.getBlock(spec.casing))
             .pattern(definition => {
                 let builder = FactoryBlockPattern.start();
-                aisles(spec.tier).forEach(aisle => {
-                    builder = builder.aisle(aisle);
+                // Thirteen layers, passed one by one: Rhino can pick the wrong overload for a JS array.
+                aisles(spec.tier).forEach(a => {
+                    builder = builder.aisle(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11],
+                        a[12]);
                 });
                 return builder
                     .where("@", Predicates.controller(Predicates.blocks(definition.get())))
