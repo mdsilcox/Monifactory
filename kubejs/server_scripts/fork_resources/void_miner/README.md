@@ -7,6 +7,9 @@ Shared helpers and the interfaces between systems: `fork/notes/resource-systems/
 ## Notes for the owner
 
 - **Turning the flag on in an existing world:** with the flag off (and GT's `doBedrockOres` on), a deposit center that GT's prospector reads is stored empty and stays empty. Turning the flag on later leaves those regions without a deposit; new regions and new worlds are fine.
+- **Deposits are fixed once visited:** `prospecting.js` makes GT pick a region's deposit as soon as a player comes within 13 chunks of its center. Later edits to `DEPOSITS` (`deposits.js`) change only regions no player has been near; visited regions keep what they got.
+- **Dimensions that gain deposits later:** a region visited in a dimension that had no deposits then is stored empty and stays empty after a deposit is added for that dimension. Only unvisited regions get the new deposits.
+- **Saved data grows with the explored area:** GT stores an entry for every chunk of a resolved region (about 225 per region, one region per 16 by 16 chunks), so the bedrock ore saved data grows with how much of each dimension players have walked through.
 - **Balance, left for your pass:**
   - Power follows the deposit's tier, not the Mk. A Mk IV on a Mk I deposit is very cheap: about 28.8 raw ore a second for about 3.8k EU/t.
   - The drill head wears out on one 2% roll per run, however many parallels run. That makes mode 3 (drill head) much better value than mode 2 (cryotheum).

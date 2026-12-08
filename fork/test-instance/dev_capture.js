@@ -102,8 +102,9 @@ if (global.forkResDev && Platform.isClientEnvironment()) {
             capState.out.emi = rec == null ? `no recipe ${cmd.emiRecipe}` : `${rec.getId()}`;
         }
         if (cmd.emiItem) {
-            if (cmd.emiMode == "uses") CapEmiApi.displayUses(CapEmiStack.of(Item.of(`${cmd.emiItem}`)));
-            else CapEmiApi.displayRecipes(CapEmiStack.of(Item.of(`${cmd.emiItem}`)));
+            // EmiStack.of has several one-argument overloads and Rhino cannot pick one for an ItemStack: name the signature.
+            if (cmd.emiMode == "uses") CapEmiApi.displayUses(CapEmiStack["of(net.minecraft.world.item.ItemStack)"](Item.of(`${cmd.emiItem}`)));
+            else CapEmiApi.displayRecipes(CapEmiStack["of(net.minecraft.world.item.ItemStack)"](Item.of(`${cmd.emiItem}`)));
             capState.out.emi = `${cmd.emiMode == "uses" ? "uses" : "recipes"} of ${cmd.emiItem}`;
         }
         if (cmd.shot) {
