@@ -1,0 +1,218 @@
+{
+	default_hide_dependency_lines: false
+	default_quest_shape: ""
+	filename: "void_mining"
+	group: "18F0ED1F9A002C08"
+	icon: "gtceu:void_miner_mk1"
+	id: "63210E868CD525EE"
+	order_index: 8
+	quest_links: [ ]
+	quests: [
+		{
+			id: "D6A822DBD295F8E8"
+			invisible: true
+			rewards: [{
+				auto: "invisible"
+				command: "/ftbquests change_progress @p reset 8C5F4BE4657F0364"
+				elevate_perms: true
+				id: "4B51083BBCFED18E"
+				silent: true
+				type: "command"
+			}]
+			tasks: [{
+				id: "FED6E2B7D1D010C7"
+				stage: "doForkResources"
+				type: "gamestage"
+			}]
+			x: -2.0d
+			y: -1.5d
+		}
+		{
+			id: "8C5F4BE4657F0364"
+			invisible: true
+			rewards: [{
+				auto: "invisible"
+				command: "/ftbquests change_progress @p reset D6A822DBD295F8E8"
+				elevate_perms: true
+				id: "FF3D4C3A2F9FCE7B"
+				silent: true
+				type: "command"
+			}]
+			tasks: [{
+				id: "F858627D0FC5C4E4"
+				stage: "dontForkResources"
+				type: "gamestage"
+			}]
+			x: -2.0d
+			y: -2.5d
+		}
+		{
+			dependencies: ["D6A822DBD295F8E8"]
+			description: [
+				"&oAn optional way to get ore. Skip it and nothing else changes.&r"
+				""
+				"Under every world lies a layer of &6bedrock ore deposits&r. Almost every chunk sits on one, and each holds a few ores in fixed shares: an &6Iron Deposit&r, a &6Sulfur Deposit&r, a &6Tungsten Deposit&r."
+				""
+				"You can't dig down to them, but a &dVoid Miner&r can tear a rift into the void below and pull the ore up, forever. It never runs a deposit dry."
+				""
+				"First find one. Switch an &bHV Prospector&r to &6bedrock ore mode&r with &fShift + Right Click&r: each cell of its map is a chunk, and hovering a cell lists its ores, their shares and its yield. EMI lists every deposit too: look up the uses of any raw ore."
+			]
+			hide_until_deps_visible: true
+			icon: "gtceu:prospector.hv"
+			id: "538B26AB6BFBD343"
+			shape: "hexagon"
+			size: 1.5d
+			tasks: [{
+				id: "83012A6783B6B8DC"
+				item: "gtceu:prospector.hv"
+				type: "item"
+			}]
+			title: "&dVoid Mining"
+			x: 0.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["538B26AB6BFBD343"]
+			description: [
+				"Deposits are big: each fills the &615 by 15 chunks&r around its center, with a one chunk seam of nothing between neighbors."
+				""
+				"So your whole base region shares &oone&r deposit. For other ores, prospect further out: the next deposit sits about &f256 blocks&r away in each direction."
+				""
+				"The prospector shows a &6yield&r per chunk. The center chunk and the four touching it read &a100&r, everywhere else &e75&r: a void miner there makes 100% or 75% of its full output. Worth a short walk to the center."
+				""
+				"A deposit only appears in its own dimension. The Overworld, Nether, End and Moon have their own, and so do Mars, Venus, Mercury and Glacio."
+			]
+			hide_until_deps_visible: true
+			icon: "minecraft:map"
+			id: "B6AEDB46664BFACE"
+			tasks: [{
+				id: "F865E30704B4E9E5"
+				type: "checkmark"
+			}]
+			title: "Reading a Deposit"
+			x: -2.0d
+			y: 1.5d
+		}
+		{
+			dependencies: ["538B26AB6BFBD343"]
+			description: [
+				"The &dVoid Miner Mk I&r: a stainless steel casing floor, a titanium glass chamber where the rift opens, and a drill shaft on top. The controller's preview shows the whole thing."
+				""
+				"Build it &6in the chunk of the deposit you want&r: it mines the chunk its controller stands in. Feed it:"
+				""
+				"&9-&r &6Drilling Fluid&r, 100 mB a run"
+				"&9-&r Power: &f1A of the deposit's tier&r per parallel (HV for a Mk I deposit)"
+				"&9-&r A &6programmed circuit&r: circuit &f1&r for a plain run"
+				""
+				"Each run makes 8 raw ores at full yield, split between the deposit's ores by their shares."
+			]
+			hide_until_deps_visible: true
+			id: "E3D14DD5343F88E3"
+			shape: "gear"
+			size: 1.25d
+			tasks: [{
+				id: "F5F3DBE1B24F5331"
+				item: "gtceu:void_miner_mk1"
+				type: "item"
+			}]
+			title: "Void Miner Mk I"
+			x: 2.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["E3D14DD5343F88E3"]
+			description: [
+				"Both boosters are optional, and the circuit picks them:"
+				""
+				"&9-&r Circuit &f2&r: &bGelid Cryotheum&r, 50 mB a run, for &a1.5x&r ore"
+				"&9-&r Circuit &f3&r: a &6Void Drill Head&r in the input bus, for &a2x&r ore. It wears out now and then (2% a run)"
+				"&9-&r Circuit &f4&r: both, for &a3x&r ore"
+			]
+			hide_until_deps_visible: true
+			id: "998963D00D77CD11"
+			tasks: [{
+				id: "D5C7C4011AE036D4"
+				item: "kubejs:void_drill_head"
+				type: "item"
+			}]
+			title: "Boosters"
+			x: 3.5d
+			y: 1.5d
+		}
+		{
+			dependencies: ["E3D14DD5343F88E3"]
+			description: [
+				"The controller's screen says what is below: the deposit, its ores and the chunk's yield. When the miner idles, the same screen says why:"
+				""
+				"&9-&r &cNo ore deposit in this chunk&r: this chunk is on a seam, or the dimension has none. Move it"
+				"&9-&r &cDeposit needs Mk ... or better&r: the deposit is above this Mk"
+				"&9-&r &cNeeds a ... energy hatch&r: the deposit's tier needs at least one hatch of that voltage"
+				""
+				"While it runs, the rift glows in the colors of the ores coming up."
+			]
+			hide_until_deps_visible: true
+			icon: "minecraft:spyglass"
+			id: "224D38FFBD9A2C87"
+			tasks: [{
+				id: "31E20E3E3AD25B55"
+				type: "checkmark"
+			}]
+			title: "Why Is It Idle?"
+			x: 2.0d
+			y: 2.0d
+		}
+		{
+			dependencies: ["E3D14DD5343F88E3"]
+			description: [
+				"The &dMk II&r, in tungstensteel, opens the &6Tungsten Deposit&r in the End, every deposit on &cMars&r and &eVenus&r, and &7Mercury&r's except its platinum group and thorium, which need a Mk III. It runs &f2 parallels&r if its energy hatches can carry them."
+			]
+			hide_until_deps_visible: true
+			id: "EBCBC4D7064759C7"
+			shape: "gear"
+			tasks: [{
+				id: "E5900666FB9921F8"
+				item: "gtceu:void_miner_mk2"
+				type: "item"
+			}]
+			title: "Void Miner Mk II"
+			x: 5.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["EBCBC4D7064759C7"]
+			description: [
+				"The &dMk III&r, in HSS-S with osmium glass, opens Mercury's &6Platinum Group&r and &6Thorium&r deposits and runs &f4 parallels&r."
+			]
+			hide_until_deps_visible: true
+			id: "A93639F97E7CA259"
+			shape: "gear"
+			tasks: [{
+				id: "B17A5BDB74667799"
+				item: "gtceu:void_miner_mk3"
+				type: "item"
+			}]
+			title: "Void Miner Mk III"
+			x: 7.0d
+			y: 0.0d
+		}
+		{
+			dependencies: ["A93639F97E7CA259"]
+			description: [
+				"The &dMk IV&r, in trinium, naquadria and darmstadtium, mines &fevery&r deposit, &bGlacio&r's included, at up to &f8 parallels&r."
+			]
+			hide_until_deps_visible: true
+			id: "FBDB13B2203F37FF"
+			shape: "gear"
+			size: 1.25d
+			tasks: [{
+				id: "C86F4EAA5569FDE2"
+				item: "gtceu:void_miner_mk4"
+				type: "item"
+			}]
+			title: "Void Miner Mk IV"
+			x: 9.0d
+			y: 0.0d
+		}
+	]
+	title: "&dVoid Mining"
+}
