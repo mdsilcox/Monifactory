@@ -21,6 +21,20 @@ from pathlib import Path
 
 out, repo = Path(sys.argv[1]), Path(sys.argv[2])
 CHECKS = repo / "fork" / "resource-checks" / "checks.py"
+sys.dont_write_bytecode = True  # no __pycache__ in the repo
+sys.path.insert(0, str(CHECKS.parent))
+import checks  # noqa: E402
+
+# Casing colors, read the one way checks.py reads them. KubeJS turns a hex string of decimal digits into a decimal
+# number (casings.json "323232" arrives as 323232), so an int up to 999999 means its digits; larger ones are RGB.
+bad = 0
+for raw, want in [("ED8EEA", "ED8EEA"), ("#ed8eea", "ED8EEA"), (323232, "323232"), ("323232", "323232"),
+                  (80, "000080"), ("80", "000080"), (0x323232, "323232"), (-1, "FFFFFF"), (1e300, None),
+                  ("GG0000", None), ("1234567", None), (True, None), (None, None)]:
+    got = checks.hex_color(raw)
+    bad += got != want
+    print(f"{'ok ' if got == want else 'BAD'} hex_color({raw!r}): expected {want}, got {got}")
+
 src = out / "normal"
 on_recipes = json.loads((src / "on" / "recipe_dump.json").read_text(encoding="utf-8"))
 on_world = json.loads((src / "on" / "world_dump.json").read_text(encoding="utf-8"))
@@ -33,8 +47,6 @@ recyc = next(k for k, r in recs.items() if str(r["json"].get("category", "")).en
 # A late item (first made at IV or later with the flag off), from the flag-off tier model checks.py writes.
 model = src / "off" / "model.pkl"
 if not model.exists():
-    sys.path.insert(0, str(CHECKS.parent))
-    import checks  # noqa: E402
     checks.run_model(src / "off")
 with open(model, "rb") as f:
     first = pickle.load(f)["first"]
@@ -153,6 +165,17 @@ def infinite_fluids_flipped(c):
     cfg["infiniteBedrockOresFluids"] = not cfg["infiniteBedrockOresFluids"]
 
 
+def numeric_casing_color(c):
+    # What KubeJS made of E2's naquadah alloy casing: casings.json "323232" in the dump as the number 323232.
+    c["on"]["casingColors"]["forkres_selftest_casing"] = {"material": "naquadah_alloy", "expected": 323232,
+                                                         "actual": "323232"}
+
+
+def broken_casing_colors(c):
+    # Any crash in checks.py: here casingColors is not an object, so reading it raises.
+    c["on"]["casingColors"] = ["not", "an", "object"]
+
+
 # Baseline cases: the same edit to both of the branch's dumps, as a startup registration would make it.
 def both(fn):
     def edit(c):
@@ -216,6 +239,9 @@ CASES = {
     "fluid vein yield changed": (fluid_vein_yield, "5 bedrock fluids unchanged", "FAIL"),
     "infiniteBedrockOresFluids flipped": (infinite_fluids_flipped, "5 bedrock fluids unchanged", "FAIL"),
     "untouched, check 5": (None, "5 bedrock fluids unchanged", "PASS"),
+    "untouched, all checks ran": (None, "all checks ran", "PASS"),
+    "numeric-looking casing color (323232 as a number)": (numeric_casing_color, "all checks ran", "PASS"),
+    "crash in checks.py": (broken_casing_colors, "all checks ran", "FAIL"),
     # The blind spot: a change in both of the branch's boots. Off against on passes; the baseline fails.
     "existing recipe changed in both boots, off vs on": (both(_change_existing), "1 nothing changed", "PASS"),
     "baseline: untouched": (None, "1 nothing changed", "PASS", "baseline"),
@@ -231,7 +257,6 @@ CASES = {
                                                          "1a flag off against on", "FAIL", "baseline"),
 }
 
-bad = 0
 t = out / "selftest"
 for name, spec in CASES.items():
     fn, check, want = spec[:3]
