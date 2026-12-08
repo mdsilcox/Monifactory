@@ -73,6 +73,7 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
             .tooltips(
                 Text.translatable("forkres.void_miner.tooltip.what"),
                 Text.translatable("forkres.void_miner.tooltip.where"),
+                Text.translatable("forkres.void_miner.tooltip.region"),
                 Text.translatable(`forkres.void_miner.tooltip.mk${mk}`),
                 Text.translatable("forkres.void_miner.tooltip.boost"))
             .rotationState(RotationState.NON_Y_AXIS)

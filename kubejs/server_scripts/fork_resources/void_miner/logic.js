@@ -162,6 +162,7 @@ global.voidMinerDisplay = (machine, lines) => {
             .color(o.color));
     });
     lines.add(Text.translatable("forkres.void_miner.display.yield", [here.yield]));
+    lines.add(Text.translatable("forkres.void_miner.display.region").gray());
     if (dep.mk > mk) {
         lines.add(Text.translatable("forkres.void_miner.display.needs_mk", [VoidMiner.MK[dep.mk].roman]).red());
     } else {
