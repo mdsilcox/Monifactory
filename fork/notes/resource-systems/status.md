@@ -21,7 +21,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 
 | Resource | Held by | Since |
 |---|---|---|
-| Minecraft client (this PC) | coordinator: final `--baseline 8ec53928` on `main` cdbb0cf2 (`../wt-final`), all modes | 2026-12-08 |
+| Minecraft client (this PC) | free | |
 | `ssh dev` | free | |
 
 Queue for the slot: empty.
@@ -77,6 +77,7 @@ After all lanes merge: one full `run.ps1 --baseline 8ec53928` on `main` (see the
 
 ## Log
 
+- 2026-12-08: Final verification on `main` cdbb0cf2 (`--baseline 8ec53928`, all modes, 864 s, from a clean worktree): 0 KubeJS errors in 9 boots (startup 58/58, server 170/170); checks 0, 1a, 1b, 2, 3, 4, 5, casings pass in every mode; check 1 fails only on E2's 6 accepted plunger recipes; ungated recipes 72/72/68, all zenithium; 51 deposits; 0 items earlier; 0 only from the fork; fluid veins 26 = 26. Extra `ClientLevel` dist lines in normal/on are pack-wide Rhino reflection noise (also in hard and expert base boots). Report in the evidence folder `final/`.
 - 2026-12-08: E1 polish merged as cdbb0cf2 (coordinator read the diff; E1 ran eslint and a normal-mode baseline boot: 0 KubeJS errors, only the accepted plunger recipes in check 1). Final verification started from `../wt-final`.
 - 2026-12-08: E1 gate 2 PASS at 01ab0194 (Clarity 8: prospector warmup verified against GTM bytecode). Merged as af2934f4; all four lanes are on `main`. Polish round requested from E1, then final verification.
 - 2026-12-08: E1 gate 1 FAIL (Clarity 7). Required: GT prospector reads empty until a region center is read. Also asked: Mercury text, EMI base, narrow fork_ids regex, flag-later note. Details in the evidence folder `e1-gate1.md`.
