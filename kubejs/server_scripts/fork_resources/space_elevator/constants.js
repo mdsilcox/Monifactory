@@ -43,8 +43,7 @@ global.forkresElevatorRates = {
             },
             {
                 planet: "glacio", circuit: 4, tier: 2, voltage: "zpm", colors: [0x9CD3EA, 0xE8F8FF, 0x3A6FA0],
-                ores: [[6, "naquadah"], [4, "osmiridium"], [4, "iridosmine"], [4, "stolzite"], [4, "kaemanite"],
-                    [4, "trona"]],
+                ores: [[6, "osmiridium"], [4, "iridosmine"], [4, "stolzite"], [4, "kaemanite"], [4, "trona"]],
             },
         ],
     },

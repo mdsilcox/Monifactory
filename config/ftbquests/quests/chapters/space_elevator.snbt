@@ -239,7 +239,7 @@
 		{
 			dependencies: ["C2BBA20B69CC8C5C" "BF6AECADAFC53A9B"]
 			description: [
-				"Glacio's ores (&6Osmiridium&r, &6Iridosmine&r, &6Naquadah&r and more) come home on &6Circuit 4&r. The sample is made from &bGlacio Stone&r and &bPermafrost&r, and the route needs a Mk II."
+				"Glacio's ores (&6Osmiridium&r, &6Iridosmine&r, &6Stolzite&r and more) come home on &6Circuit 4&r. The sample is made from &bGlacio Stone&r and &bPermafrost&r, and the route needs a Mk II."
 			]
 			hide_dependency_lines: false
 			hide_until_deps_visible: true
