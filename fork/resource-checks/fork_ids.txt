@@ -6,3 +6,6 @@ forkres
 ^gtceu:star_lifter
 ^kubejs:star_lifter_
 ^kubejs:stellar_
+^gtceu:(.*_)?zenithium(_.*)?$
+^kubejs:space_elevator_
+^gtceu:space_elevator
