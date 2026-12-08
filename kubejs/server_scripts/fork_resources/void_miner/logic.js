@@ -1,0 +1,171 @@
+// priority: 600
+/**
+ * The void miner's brain: reads the deposit under the controller and turns a run mode recipe (recipes.js) into ore.
+ *
+ * The machines (startup_scripts/fork_resources/void_miner) call two globals defined here, so tuning them needs only
+ * a /reload:
+ *   global.voidMinerModify(machine, recipe)  the recipe modifier: checks the deposit, the Mk and the power, then
+ *                                             fills in the chunk's ores, the power draw, parallels and render colors
+ *   global.voidMinerDisplay(machine, lines)  extra lines in the controller's screen: what is below and why it idles
+ *
+ * Reading never depletes a deposit: only GT's depleteVein() or decreaseOperations() would, and nothing here calls
+ * them (foundation.md section 2), so infiniteBedrockOresFluids and the bedrock fluid veins are untouched.
+ */
+const VoidMinerJava = {
+    SavedData: Java.loadClass("com.gregtechceu.gtceu.api.data.worldgen.bedrockore.BedrockOreVeinSavedData"),
+    GTRegistries: Java.loadClass("com.gregtechceu.gtceu.api.registry.GTRegistries"),
+    ConfigHolder: Java.loadClass("com.gregtechceu.gtceu.config.ConfigHolder"),
+    ChemicalHelper: Java.loadClass("com.gregtechceu.gtceu.api.data.chemical.ChemicalHelper"),
+    TagPrefix: Java.loadClass("com.gregtechceu.gtceu.api.data.tag.TagPrefix"),
+    ModifierFunction: Java.loadClass("com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction"),
+    ContentModifier: Java.loadClass("com.gregtechceu.gtceu.api.recipe.content.ContentModifier"),
+    Content: Java.loadClass("com.gregtechceu.gtceu.api.recipe.content.Content"),
+    SizedIngredient: Java.loadClass("com.gregtechceu.gtceu.api.recipe.ingredient.SizedIngredient"),
+    ItemRecipeCapability: Java.loadClass("com.gregtechceu.gtceu.api.capability.recipe.ItemRecipeCapability"),
+    EURecipeCapability: Java.loadClass("com.gregtechceu.gtceu.api.capability.recipe.EURecipeCapability"),
+    EnergyStack: Java.loadClass("com.gregtechceu.gtceu.api.recipe.ingredient.EnergyStack"),
+    ArrayList: Java.loadClass("java.util.ArrayList"),
+};
+
+const VoidMinerLogic = {
+    /** GT voltage index of each tier name a Mk uses. */
+    TIER_INDEX: { hv: 3, ev: 4, iv: 5, luv: 6, zpm: 7 },
+
+    /** VoidMiner.DEPOSITS by vein id ("kubejs:overworld_iron_deposit"), with materials and colors resolved. */
+    deposits: {},
+
+    /** The Mk of a void miner controller, from its id (gtceu:void_miner_mk3 is 3). */
+    mkOf: machine => {
+        const path = String(machine.getDefinition().getId().getPath());
+        const n = parseInt(path.substring(path.lastIndexOf("mk") + 2));
+        return VoidMiner.MK[n] ? n : 1;
+    },
+
+    /**
+     * The deposit in the chunk of a block, or null when the chunk has none: { def, yield, chunkX, chunkZ }, where
+     * def is the deposit's entry of VoidMinerLogic.deposits (null for a vein that isn't the void miner's).
+     */
+    read: (level, pos) => {
+        const J = VoidMinerJava;
+        const data = J.SavedData.getOrCreate(level);
+        const cx = pos.getX() >> 4;
+        const cz = pos.getZ() >> 4;
+        // GT fills a vein's chunks only when its center chunk is first asked for; until then they read empty. So
+        // ask for the nearest center first (veins are smaller than the grid, so the nearest center is the only one
+        // whose vein can reach this chunk).
+        const d = J.ConfigHolder.INSTANCE.worldgen.oreVeins.bedrockOreDistance;
+        data.getOreVeinWorldEntry(Math.round(cx / d) * d, Math.round(cz / d) * d);
+        const entry = data.getOreVeinWorldEntry(cx, cz);
+        const vein = entry.getDefinition();
+        if (vein == null) return null;
+        const id = String(J.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein));
+        return { def: VoidMinerLogic.deposits[id] || null, yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+    },
+
+    /** Splits a whole number of ores between weighted materials, largest remainders first, at least 1 each. */
+    split: (total, ores) => {
+        const sum = ores.reduce((a, o) => a + o.weight, 0);
+        const exact = ores.map(o => total * o.weight / sum);
+        const counts = exact.map(x => Math.max(1, Math.floor(x)));
+        let left = total - counts.reduce((a, c) => a + c, 0);
+        const order = exact.map((x, i) => i).sort((a, b) => (exact[b] - Math.floor(exact[b])) - (exact[a] - Math.floor(exact[a])));
+        for (let k = 0; left > 0 && k < order.length; k++, left--) counts[order[k]]++;
+        return counts;
+    },
+
+    cancel: (key, args) => VoidMinerJava.ModifierFunction.cancel(Text.translatable(key, args || [])),
+};
+
+VoidMiner.DEPOSITS.forEach(d => {
+    const ores = d.ores.map(o => {
+        const material = GTMaterials.get(o[0]);
+        return { material: material, weight: o[1], color: material.getMaterialRGB() & 0xFFFFFF };
+    });
+    VoidMinerLogic.deposits[`kubejs:${d.id}`] = { id: d.id, mk: d.mk, ores: ores };
+});
+
+global.voidMinerModify = (machine, recipe) => {
+    const J = VoidMinerJava;
+    const L = VoidMinerLogic;
+    const level = machine.getLevel();
+    if (level == null || level.isClientSide()) return J.ModifierFunction.NULL;
+
+    const here = L.read(level, machine.getPos());
+    if (here == null || here.def == null) return L.cancel("forkres.void_miner.fail.no_deposit");
+    const dep = here.def;
+    const mk = L.mkOf(machine);
+    if (dep.mk > mk) {
+        return L.cancel("forkres.void_miner.fail.needs_mk", [Text.translatable(`forkres.void_miner.deposit.${dep.id}`), VoidMiner.MK[dep.mk].roman]);
+    }
+
+    // Power: one amp of the deposit's tier per parallel, so a stronger deposit costs more and more energy hatches
+    // run more parallels, up to the Mk's limit.
+    const tierName = VoidMiner.MK[dep.mk].tier;
+    const eut = GTValues.VA[L.TIER_INDEX[tierName]];
+    const energy = machine.getEnergyContainer();
+    if (energy.getHighestInputVoltage() < eut) {
+        return L.cancel("forkres.void_miner.fail.needs_voltage", [tierName.toUpperCase()]);
+    }
+    const budget = energy.getInputVoltage() * energy.getInputAmperage();
+    const parallels = Math.min(VoidMiner.MK[mk].parallels, Math.floor(budget / eut));
+    if (parallels < 1) return L.cancel("forkres.void_miner.fail.needs_voltage", [tierName.toUpperCase()]);
+
+    const mode = VoidMiner.MODES[recipe.data.getInt("forkres_mode")] || VoidMiner.MODES[1];
+    const total = Math.max(1, Math.round(VoidMiner.ORES_PER_RUN * mode.boost * here.yield / 100));
+    const counts = L.split(total, dep.ores);
+    const rawPrefix = J.TagPrefix.get(String(J.ConfigHolder.INSTANCE.machines.bedrockOreDropTagPrefix));
+
+    // The run as this chunk makes it: the deposit's raw ores, the deposit tier's power and its colors for the
+    // rift render (RecipeColors reads forkres_colors from the synced recipe data).
+    const fillIn = r => {
+        const out = r.copy();
+        const items = new J.ArrayList();
+        dep.ores.forEach((o, i) => {
+            const stack = J.ChemicalHelper.get(rawPrefix, o.material, counts[i]);
+            if (!stack.isEmpty()) items.add(new J.Content(J.SizedIngredient.create(stack), 10000, 10000, 0));
+        });
+        out.outputs.put(J.ItemRecipeCapability.CAP, items);
+        J.EURecipeCapability.putEUContent(out.tickInputs, new J.EnergyStack(eut, parallels));
+        // copy() shares the data tag with the original recipe: give this run its own.
+        out.data = r.data.copy();
+        out.data.put("forkres_colors", NBT.intArrayTag(dep.ores.map(o => o.color)));
+        out.data.putInt("forkres_mk", dep.mk);
+        return out;
+    };
+    // Parallels multiply the fluids and the ores; the circuit isn't consumed and the drill head wears by one roll a
+    // run, so neither grows. The power is already set per parallel above.
+    return J.ModifierFunction.builder()
+        .modifyAllContents(J.ContentModifier.multiplier(parallels))
+        .parallels(parallels)
+        .build()
+        .compose(fillIn);
+};
+
+global.voidMinerDisplay = (machine, lines) => {
+    const L = VoidMinerLogic;
+    const level = machine.getLevel();
+    if (level == null || level.isClientSide() || !machine.isFormed()) return;
+    const here = L.read(level, machine.getPos());
+    const pos = machine.getPos();
+    if (here == null || here.def == null) {
+        lines.add(Text.translatable("forkres.void_miner.display.no_deposit", [pos.getX() >> 4, pos.getZ() >> 4]).red());
+        lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint").gray());
+        return;
+    }
+    const dep = here.def;
+    const mk = L.mkOf(machine);
+    const name = Text.translatable(`forkres.void_miner.deposit.${dep.id}`).gold();
+    lines.add(Text.translatable("forkres.void_miner.display.deposit", [name, VoidMiner.MK[dep.mk].roman, here.chunkX, here.chunkZ]));
+    const sum = dep.ores.reduce((a, o) => a + o.weight, 0);
+    dep.ores.forEach(o => {
+        lines.add(Text.translatable("forkres.void_miner.display.ore", [o.material.getLocalizedName(), Math.round(100 * o.weight / sum)])
+            .color(o.color));
+    });
+    lines.add(Text.translatable("forkres.void_miner.display.yield", [here.yield]));
+    if (dep.mk > mk) {
+        lines.add(Text.translatable("forkres.void_miner.display.needs_mk", [VoidMiner.MK[dep.mk].roman]).red());
+    } else {
+        lines.add(Text.translatable("forkres.void_miner.display.parallels", [VoidMiner.MK[mk].parallels,
+            VoidMiner.MK[dep.mk].tier.toUpperCase()]).gray());
+    }
+};

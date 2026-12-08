@@ -2,6 +2,15 @@
   "_comment": "Tier casings for the resource systems. id = block id under kubejs:, style = plated|robust|sturdy|glass, rgb = the GT material's color (the check harness warns when it drifts from the game's). Rerun make_casing_textures.py after editing.",
   "casings": [
     {"id": "forkres_test_casing", "style": "plated", "material": "titanium", "rgb": "ED8EEA"},
-    {"id": "forkres_test_glass", "style": "glass", "material": "tungsten_steel", "rgb": "687ECE"}
+    {"id": "forkres_test_glass", "style": "glass", "material": "tungsten_steel", "rgb": "687ECE"},
+    {"id": "void_miner_casing_mk1", "style": "plated", "material": "stainless_steel", "rgb": "EDEDFD"},
+    {"id": "void_miner_glass_mk1", "style": "glass", "material": "titanium", "rgb": "ED8EEA"},
+    {"id": "void_miner_casing_mk2", "style": "robust", "material": "tungsten_steel", "rgb": "687ECE"},
+    {"id": "void_miner_glass_mk2", "style": "glass", "material": "tungsten", "rgb": "3B3A32"},
+    {"id": "void_miner_casing_mk3", "style": "sturdy", "material": "hsss", "rgb": "A482BF"},
+    {"id": "void_miner_glass_mk3", "style": "glass", "material": "osmium", "rgb": "54AFFF"},
+    {"id": "void_miner_casing_mk4", "style": "robust", "material": "trinium", "rgb": "81808A"},
+    {"id": "void_miner_glass_mk4", "style": "glass", "material": "naquadria", "rgb": "1E1E1E"},
+    {"id": "void_miner_accent_mk4", "style": "plated", "material": "darmstadtium", "rgb": "578062"}
   ]
 }
