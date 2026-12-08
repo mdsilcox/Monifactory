@@ -10,7 +10,7 @@ Coordinator keeps this current so a fresh session can take over. Newest first in
 | E0.1 harness follow-up | merged into `main` (0eed3309) | same as E0 | deleted locally and on origin (`../wt-e0` left detached) | Rules 9, Clarity 9, Perf 8, Code 9, PASS |
 | E1 void miner | `--baseline` run done (1 KubeJS error line per flag-on boot, fixing offline); queued for `--serve` in-game session | `local_9f607105-734a-4aee-b3ea-2615a017be34` (e1-void-miner) | `fork-res/e1-void-miner` in `../wt-e1` | none |
 | E2 space elevator | gate PASS at a2d9894b; fixes at 09c29d4e (pump circuits 11 to 13, pump rebalanced per EU, idle freeze; lang key kept, it is the recipe type title); needs full `--baseline` rerun in the slot | `local_d380b77a-0506-4ad3-8191-e9beb1426181` (e2-space-elevator) | `fork-res/e2-space-elevator` in `../wt-e2` | V8 T9 R9 B8 P9 C8 Perf8 Code9, PASS |
-| E3 star lifter | gate FAIL at 5f58370d on Visuals 7 (idle bare frame); fixing: dormant look, ray reach clamp, hotter star body, LOD, middle-depth yields; then baseline rerun and new shots | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
+| E3 star lifter | gate FAIL at 5f58370d on Visuals 7; all five fixes at 10ad5e12 (dormant ember, ray clamp, hot star body, LOD 16/48, middle depth 8000 mB and 62 units per 1000 mB); queued for slot | `local_39de0aba-c4ac-41f7-8dfc-ee92d7e7acb9` (e3-star-lifter) | `fork-res/e3-star-lifter` in `../wt-e3` | V7 T8 R10 B8 P8 C9 Perf8 Code9, FAIL |
 
 E0.1 scope: "flint is grey" to "gray", a failing self-test case for check 5, and a harness baseline mode (`run.ps1 --baseline main`) so checks compare against `main`, not only flag off vs on on the same branch. Optional: `ad_astra:mercury_orbit` in `tiers.py`. Added 2026-12-07 (found by E2): rocket-gated worldgen seeds in `tiers.py` for planet stones, cobblestone, sands and Glacio permafrost, so check 2 can prove E2's planet sample gates instead of passing vacuously. Added 2026-12-07 (found by E3): `ForkRender` time precision (float game time freezes animations in old worlds); wrap game time and add `ctx.phase(periodTicks)`, documented in `foundation.md`.
 
@@ -23,7 +23,7 @@ One Minecraft client on this PC at a time (the harness's local Docker server cou
 | Minecraft client (this PC) | E2: full `--baseline main` plus 5 min idle check in game | 2026-12-07 |
 | `ssh dev` | free | |
 
-Queue for the slot: E3 fix round (`--baseline` plus shots and EMI checks, about 35 min, when its code is ready), then E1 `--serve` in-game session (long). If E3 is not ready when E2 frees it, E1 goes first.
+Queue for the slot: E3 fix round at 10ad5e12 (`--baseline` plus shots and EMI checks, about 35 min, ready), then E1 (one `--mode normal` boot to prove its dump fix, full `--baseline`, then `--serve` in-game session, long).
 
 ## Decisions (coordinator, within the spec)
 
