@@ -22,6 +22,7 @@ PROJECTORS = {1: "monilabs:basic_microverse_projector", 2: "monilabs:advanced_mi
               3: "monilabs:elite_microverse_projector", 4: "monilabs:hyperbolic_microverse_projector"}
 DIM_ROCKET = {"ad_astra:moon": "ad_astra:tier_1_rocket", "ad_astra:mars": "ad_astra:tier_2_rocket",
               "ad_astra:venus": "ad_astra:tier_3_rocket", "ad_astra:mercury": "ad_astra:tier_3_rocket",
+              "ad_astra:mercury_orbit": "ad_astra:tier_3_rocket",  # same planet entry (planets/mercury.json, tier 3)
               "ad_astra:glacio": "ad_astra:tier_4_rocket"}
 # Multiblock controllers per recipe type, beyond the controller whose id equals the type.
 MULTI_EXTRA = {
@@ -360,6 +361,18 @@ for line in veins:
             if outs:
                 recs.append(("worldgen:" + dim + "/" + mat, "worldgen", 0, gate, outs, {}))
                 ore_seeded.update(outs)
+# Planet surface blocks (stone, cobblestone, sand; Glacio's permafrost): world items once the planet is reachable,
+# gated like the ore veins above. Recipes make them from each other, so they are not raw, and without a seed
+# nothing built from them was ever reached (check 2 of fork/resource-checks then passed on them vacuously).
+for dim, gate in DIM_GATE.items():
+    if not dim.startswith("ad_astra:") or dim.endswith("_orbit"):
+        continue
+    planet = dim.split(":", 1)[1]
+    blocks = ["i:ad_astra:%s_%s" % (planet, b) for b in ("stone", "cobblestone", "sand")]
+    blocks += ["i:ad_astra:permafrost"] if planet == "glacio" else []
+    outs = [n for n in blocks if n in known_items]
+    if outs:
+        recs.append(("worldgen:" + dim + "/surface", "worldgen", 0, gate, outs, {}))
 FLUID_GATE = {"javd:void": [], "ad_astra:moon": "ad_astra:moon", "ad_astra:mars": "ad_astra:mars"}
 WORLD = ["minecraft:" + x for x in (
     "sugar_cane cactus bamboo kelp vine pumpkin melon_slice wheat_seeds wheat carrot potato beetroot beetroot_seeds "
