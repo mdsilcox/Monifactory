@@ -1,0 +1,23 @@
+{
+  "material.gtceu.zenithium": "Zenithium",
+  "gtceu.space_elevator": "Space Elevator",
+  "forkres.space_elevator.needs_overworld": "The base station must stand in the Overworld",
+  "forkres.space_elevator.needs_mk2": "This route needs a Space Elevator Mk II",
+  "forkres.space_elevator.tooltip.controller.0": "A base station that sends climber pods up a Zenithium tether.",
+  "forkres.space_elevator.tooltip.controller.1": "Put module items in an input bus: each unlocks its recipe set and adds parallels. They are never used up.",
+  "forkres.space_elevator.tooltip.controller.2": "A programmed circuit picks the planet or the gas set.",
+  "forkres.space_elevator.tooltip.controller.3": "Runs only in the Overworld.",
+  "forkres.space_elevator.tooltip.mk1": "Mk I: planetary freight to Mars, Venus and Mercury, and the space pump. Up to 8 parallels.",
+  "forkres.space_elevator.tooltip.mk2": "Mk II: adds the Glacio route. Up to 32 parallels.",
+  "forkres.space_elevator.tooltip.freight.0": "Space elevator module: planetary freight.",
+  "forkres.space_elevator.tooltip.freight.1": "Brings back raw ores from a planet you hold a survey sample for. Burns rocket fuel.",
+  "forkres.space_elevator.tooltip.freight.2": "Circuit 1 Mars, 2 Venus, 3 Mercury, 4 Glacio (Mk II). Each module adds 2 parallels.",
+  "forkres.space_elevator.tooltip.pump.0": "Space elevator module: space pump.",
+  "forkres.space_elevator.tooltip.pump.1": "Circuit 11 helium-3 and helium, 12 deuterium and hydrogen, 13 noble gases. Each module adds 2 parallels.",
+  "forkres.space_elevator.tooltip.sample.0": "Opens the space elevator's freight route to %s. Stays in the input bus.",
+  "forkres.space_elevator.tooltip.sample.1": "Made from %s's own stone, so you have to go there first.",
+  "forkres.space_elevator.planet.mars": "Mars",
+  "forkres.space_elevator.planet.venus": "Venus",
+  "forkres.space_elevator.planet.mercury": "Mercury",
+  "forkres.space_elevator.planet.glacio": "Glacio"
+}

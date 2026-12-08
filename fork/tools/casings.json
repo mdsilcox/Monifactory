@@ -2,6 +2,11 @@
   "_comment": "Tier casings for the resource systems. id = block id under kubejs:, style = plated|robust|sturdy|glass, rgb = the GT material's color (the check harness warns when it drifts from the game's). Rerun make_casing_textures.py after editing.",
   "casings": [
     {"id": "forkres_test_casing", "style": "plated", "material": "titanium", "rgb": "ED8EEA"},
-    {"id": "forkres_test_glass", "style": "glass", "material": "tungsten_steel", "rgb": "687ECE"}
+    {"id": "forkres_test_glass", "style": "glass", "material": "tungsten_steel", "rgb": "687ECE"},
+    {"id": "space_elevator_casing", "style": "plated", "material": "osmium", "rgb": "54AFFF"},
+    {"id": "space_elevator_casing_mk2", "style": "robust", "material": "naquadah_alloy", "rgb": "323232"},
+    {"id": "space_elevator_trim_mk2", "style": "plated", "material": "trinium", "rgb": "81808A"},
+    {"id": "space_elevator_anchor_casing", "style": "sturdy", "material": "zenithium", "rgb": "23305E"},
+    {"id": "space_elevator_glass", "style": "glass", "material": "europium", "rgb": "20FFFF"}
   ]
 }
