@@ -1,7 +1,8 @@
 /**
  * Star lifter recipes, all behind doForkResources: lifting stellar plasma (one recipe per depth, Mercury orbit
- * only), separating each plasma into elements in a centrifuge, the containment fluid, and the casings, glass and
- * controllers. Every rate comes from startup_scripts/fork_resources/star_lifter/constants.js (global.starLifter).
+ * only), separating each plasma in a centrifuge (circuit 1 its bulk elements, 2 its plasmas and rare outputs), the
+ * containment fluid, and the casings, glass and controllers. Every rate comes from
+ * startup_scripts/fork_resources/star_lifter/constants.js (global.starLifter).
  *
  * Recipe data read elsewhere: forkres_depth (render and EMI), forkres_min_tier (the controllers' recipe modifier
  * refuses the deep layer on a Mk I), forkres_colors (the render's star, corona and stream colors).
@@ -28,18 +29,21 @@ if (doForkResources) {
                 .addData("forkres_colors", d.colors);
         });
 
-        // Separation: 1000 mB of plasma into the elements of its layer.
+        // Separation: 1000 mB of plasma into one fraction of its layer (bulk or rare), picked by circuit.
         Object.keys(SL.depths).forEach(depth => {
-            const s = SL.separation[depth];
-            const recipe = event.recipes.gtceu.centrifuge(id(`separate_${depth}`))
-                .inputFluids(`kubejs:stellar_plasma_${depth} 1000`)
-                .duration(SL.separation.duration)
-                .EUt(va(SL.separation.voltage));
-            s.items.forEach(out => {
-                if (out[2] >= 10000) recipe.itemOutputs(`${out[1]}x ${out[0]}`);
-                else recipe.chancedOutput(`${out[1]}x ${out[0]}`, out[2], 0);
+            Object.keys(SL.separation[depth]).forEach(fraction => {
+                const s = SL.separation[depth][fraction];
+                const recipe = event.recipes.gtceu.centrifuge(id(`separate_${depth}_${fraction}`))
+                    .circuit(s.circuit)
+                    .inputFluids(`kubejs:stellar_plasma_${depth} 1000`)
+                    .duration(SL.separation.duration)
+                    .EUt(va(SL.separation.voltage));
+                s.items.forEach(out => {
+                    if (out[2] >= 10000) recipe.itemOutputs(`${out[1]}x ${out[0]}`);
+                    else recipe.chancedOutput(`${out[1]}x ${out[0]}`, out[2], 0);
+                });
+                if (s.fluids.length > 0) recipe.outputFluids(s.fluids.map(f => `${f[0]} ${f[1]}`));
             });
-            if (s.fluids.length > 0) recipe.outputFluids(s.fluids.map(f => `${f[0]} ${f[1]}`));
         });
 
         event.recipes.gtceu.mixer(id("containment_fluid"))

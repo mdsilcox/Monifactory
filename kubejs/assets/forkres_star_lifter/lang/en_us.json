@@ -3,7 +3,7 @@
   "forkres.star_lifter.tooltip.where": "Only forms in Mercury orbit.",
   "forkres.star_lifter.tooltip.depths": "Programmed circuit picks the depth: %s",
   "forkres.star_lifter.tooltip.parallels": "Up to %s parallels, if the hatches keep up.",
-  "forkres.star_lifter.tooltip.fluid": "Burns Stellar Containment Fluid. Separate the plasma in a centrifuge.",
+  "forkres.star_lifter.tooltip.fluid": "Burns Stellar Containment Fluid. Separate the plasma in a centrifuge: circuit 1 for bulk elements, 2 for plasmas and rares.",
   "forkres.star_lifter.display.not_in_orbit": "Only forms in Mercury orbit (this is %s).",
   "forkres.star_lifter.display.needs_orbit": "Must be built in Mercury orbit",
   "forkres.star_lifter.display.depths": "Depths (circuit): %s",
