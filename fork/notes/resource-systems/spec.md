@@ -61,11 +61,15 @@ Status: revised 2026-12-07 with the owner's answers. Nothing is built yet.
 - **Build:** only forms in Mercury orbit (`ad_astra:mercury_orbit`, to be confirmed). Casings from UHV and UEV materials (activated netherite, infinity, omnic matrix accents).
 - **Run:** huge EU draw plus a containment fluid. Outputs stellar plasma, separated by a new recipe into elements.
 
-| Depth (circuit) | Main products |
-|---|---|
-| Shallow | hydrogen, helium, helium-3 |
-| Middle | carbon, nitrogen, oxygen, neon, magnesium, silicon |
-| Deep | iron, nickel, platinum group, gold, uranium, a little neutronium |
+| Depth (circuit) | Bulk fraction (centrifuge circuit 1) | Rare fraction (centrifuge circuit 2) |
+|---|---|---|
+| Shallow | hydrogen, helium, helium-3, deuterium, lithium, beryllium, boron | helium plasma, tritium, helium-3, deuterium |
+| Middle | carbon, nitrogen, oxygen, neon, argon, magnesium, silicon, sodium, aluminium, sulfur | oxygen and nitrogen plasma, neon, argon, krypton, xenon |
+| Deep | iron, nickel, cobalt, chromium, titanium, manganese, iron and nickel plasma | gold, platinum group, uranium, iridium, naquadah, a little neutronium |
+
+Rates and the fractions above follow the owner's round 1 feedback (2026-12-08): far more output, more variety, far
+quicker. Separation is cheap (ZPM, 1 s), so lifting is the running cost, and the GT plasmas stay a trickle so the
+lifter never becomes a power plant. Numbers live in `star_lifter/constants.js`.
 
 - Plasma turbines: no special guard. At UHV they don't matter for balance.
 - **Look:** a miniature star in the center of the structure, with plasma streams drawn off it into containment rings. The star's color and the streams change with the depth setting. This is the showpiece of the three.
