@@ -83,9 +83,12 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
                 layout.aisles.forEach(rows => pattern.aisle(rows));
                 return pattern
                     // The controller only matches in Mercury orbit; elsewhere the structure never forms and the
-                    // controller's screen says why (additionalDisplay above).
+                    // controller's screen says why (additionalDisplay above). Real checks run on the server only;
+                    // a client-side level is GT's EMI preview (LDLib's DummyWorld), which must form, or clicking a
+                    // block in the preview crashes the client (null predicateMap in PatternPreviewWidget).
                     .where("@", Predicates.controller(Predicates.custom(state => {
                         if (!controllerBlock.test(state)) return false;
+                        if (state.getWorld().isClientSide()) return true;
                         if (starLifterInOrbit(state.getWorld())) return true;
                         state.setError(new StarLifterPatternError("forkres.star_lifter.display.needs_orbit"));
                         return false;
