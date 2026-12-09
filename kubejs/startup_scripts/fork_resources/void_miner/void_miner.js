@@ -89,11 +89,10 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
         const minCasings = Math.floor(VoidMinerShape.count(mk, "C") * 0.6);
         event.create(`void_miner_mk${mk}`, "multiblock")
             .langValue(`Void Miner Mk ${rates.roman}`)
+            // A few short lines, the essentials only (owner feedback): the quest chapter and EMI hold the rest.
             .tooltips(
                 Text.translatable("forkres.void_miner.tooltip.what"),
                 Text.translatable("forkres.void_miner.tooltip.where"),
-                Text.translatable("forkres.void_miner.tooltip.region", [`${VoidMiner.DEPOSIT_SIZE}`,
-                    `${(VoidMiner.DEPOSIT_SIZE + 1) * 16}`]),
                 Text.translatable(`forkres.void_miner.tooltip.mk${mk}`, [`${rates.parallels}`, `${rates.energyHatches}`]),
                 Text.translatable("forkres.void_miner.tooltip.boost", [2, 3, 4].map(n => `${VoidMiner.MODES[n].boost}`)))
             .rotationState(RotationState.NON_Y_AXIS)

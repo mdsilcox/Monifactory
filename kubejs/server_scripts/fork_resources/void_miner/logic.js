@@ -58,11 +58,59 @@ const VoidMinerLogic = {
         const entry = data.getOreVeinWorldEntry(cx, cz);
         const vein = entry.getDefinition();
         if (vein == null) return null;
-        const key = J.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein);
+        return { def: VoidMinerLogic.defOf(vein), yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+    },
+
+    /** The entry of VoidMinerLogic.deposits for a GT vein definition, or null for a vein that isn't the miner's. */
+    defOf: vein => {
+        const key = VoidMinerJava.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein);
         // A /reload refills GT's registry with new definitions, but chunks read before it keep the old objects, which
         // the registry no longer knows. Match those by their dimensions and ores instead.
         const def = key != null ? VoidMinerLogic.deposits[String(key)] : VoidMinerLogic.bySignature[VoidMinerLogic.signature(vein)];
-        return { def: def || null, yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+        return def || null;
+    },
+
+    /**
+     * The nearest deposit of another kind than the one here (VoidMinerRegions.nearestOther), cached per controller
+     * for NEXT_TTL ticks: the screen asks every time it refreshes. Reading a grid center makes GT pick its deposit,
+     * as the prospector would; at most NEXT_RINGS rings of regions around the miner, and nearly always just one.
+     */
+    next: (level, pos, here) => {
+        const key = `${level.getDimension()}|${pos.getX()}|${pos.getZ()}`;
+        const now = level.getServer().getTickCount();
+        const cached = VoidMinerLogic.nextCache[key];
+        if (cached && now - cached.time < VoidMinerLogic.NEXT_TTL) return cached.result;
+        const data = VoidMinerJava.SavedData.getOrCreate(level);
+        const result = VoidMinerRegions.nearestOther({
+            x: pos.getX(),
+            z: pos.getZ(),
+            grid: VoidMinerJava.ConfigHolder.INSTANCE.worldgen.oreVeins.bedrockOreDistance,
+            size: VoidMiner.DEPOSIT_SIZE,
+            maxRings: VoidMinerLogic.NEXT_RINGS,
+            here: here == null || here.def == null ? null : here.def.id,
+            lookup: (cx, cz) => {
+                const vein = data.getOreVeinWorldEntry(cx | 0, cz | 0).getDefinition();
+                const def = vein == null ? null : VoidMinerLogic.defOf(vein);
+                return def == null ? null : def.id;
+            },
+        });
+        VoidMinerLogic.nextCache[key] = { time: now, result: result };
+        return result;
+    },
+    nextCache: {},
+    NEXT_TTL: 100,
+    NEXT_RINGS: 3,
+
+    /** Adds the next deposit's lines to the controller's screen: its name, how far and which way, and its Mk. */
+    addNext: (lines, next, titleKey) => {
+        if (next.found == null) {
+            lines.add(Text.translatable("forkres.void_miner.display.next_none", [`${Math.floor(next.within)}`]).gray());
+            return;
+        }
+        const def = VoidMinerLogic.deposits[`kubejs:${next.found.id}`];
+        lines.add(Text.translatable(titleKey, [Text.translatable(`forkres.void_miner.deposit.${next.found.id}`).gold()]));
+        lines.add(Text.translatable("forkres.void_miner.display.next_where", [`${next.found.blocks}`, next.found.dir,
+            VoidMiner.MK[def.mk].roman]).gray());
     },
 
     /** VoidMinerLogic.deposits by signature(), for veins the registry no longer knows. */
@@ -190,8 +238,7 @@ const voidMinerDisplay = (machine, lines) => {
     const pos = machine.getPos();
     if (here == null || here.def == null) {
         lines.add(Text.translatable("forkres.void_miner.display.no_deposit", [`${pos.getX() >> 4}`, `${pos.getZ() >> 4}`]).red());
-        lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint").gray());
-        lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint_mode").gray());
+        L.addNext(lines, L.next(level, pos, here), "forkres.void_miner.display.nearest");
         return;
     }
     // Short lines: the controller's display panel clips a line's last characters where it wraps.
@@ -206,14 +253,13 @@ const voidMinerDisplay = (machine, lines) => {
             .color(o.color));
     });
     lines.add(Text.translatable("forkres.void_miner.display.yield", [`${here.yield}`]));
-    lines.add(Text.translatable("forkres.void_miner.display.region").gray());
-    lines.add(Text.translatable("forkres.void_miner.display.region_next").gray());
     if (dep.mk > mk) {
         lines.add(Text.translatable("forkres.void_miner.display.needs_mk", [VoidMiner.MK[dep.mk].roman]).red());
     } else {
         lines.add(Text.translatable("forkres.void_miner.display.parallels", [`${VoidMiner.MK[mk].parallels}`,
             VoidMiner.MK[dep.mk].tier.toUpperCase()]).gray());
     }
+    L.addNext(lines, L.next(level, pos, here), "forkres.void_miner.display.next");
 };
 
 // Guarded like the modifier: a script error leaves the extra lines out instead of breaking the screen.
