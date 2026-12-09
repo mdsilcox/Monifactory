@@ -9,8 +9,8 @@ import net.minecraft.network.FriendlyByteBuf;
  *
  * @param circuit       the programmed circuit, 0 if none
  * @param containmentMb stellar containment fluid in the input hatches, mB
- * @param voltage       the running recipe's voltage per amp, EU/t (0 when not running)
- * @param amperage      its amps
+ * @param voltage       the running recipe's voltage for one parallel, EU/t (0 when not running)
+ * @param amperage      its amps times the parallels, so voltage x amperage is the real draw
  */
 public record StarLifterSnapshot(int circuit, long containmentMb, long voltage, long amperage) {
 

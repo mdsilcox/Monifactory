@@ -103,9 +103,13 @@ public class StarLifterMachine extends WorkableElectricMultiblockMachine {
         long voltage = 0, amperage = 0;
         GTRecipe recipe = getRecipeLogic().getLastRecipe();
         if (recipe != null && getRecipeLogic().isWorking()) {
+            // GT scales a parallel recipe's voltage, not its amps (EURecipeCapability.copyWithModifier), so a full
+            // Mk I reads 3.9M EU/t at "1 A". Split it back into the voltage of one parallel and that many amps, as
+            // RecipeHelper.getRecipeEUtTier does, so the line reads "2 A UHV".
             EnergyStack eu = RecipeHelper.getRealEUt(recipe);
-            voltage = eu.voltage();
-            amperage = eu.amperage();
+            int parallels = Math.max(1, recipe.parallels);
+            voltage = eu.voltage() / parallels;
+            amperage = eu.amperage() * parallels;
         }
         return new StarLifterSnapshot(circuit, containment, voltage, amperage);
     }

@@ -48,7 +48,9 @@ const StarLifterConstants = {
      *
      * Separation is cheap (ZPM, 1 s) so the lift is the running cost; one UHV centrifuge keeps up with a full Mk I.
      * The GT plasmas are a trickle: burned in a plasma turbine they give back at most about a quarter of the EU it
-     * took to lift and separate them, so the lifter never becomes a power plant.
+     * took to lift and separate them. The elements it makes can still feed GT's fusion reactor like any other source
+     * of them (silicon and magnesium into iron plasma, tritium into helium plasma), which spec section 5 leaves
+     * unguarded at this tier.
      */
     separation: {
         voltage: "zpm", duration: 20,

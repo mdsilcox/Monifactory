@@ -29,18 +29,19 @@
   "forkres.star_lifter.gui.status.not_formed": "BLOCKED: NOT FORMED",
   "forkres.star_lifter.gui.status.not_in_orbit": "BLOCKED: NOT IN MERCURY ORBIT",
   "forkres.star_lifter.gui.lift": "lift %s/%s s   x%s parallels",
+  "forkres.star_lifter.gui.lift_idle": "lift idle",
   "forkres.star_lifter.gui.yield": "PLASMA YIELD",
   "forkres.star_lifter.gui.per_run": "%s per run",
   "forkres.star_lifter.gui.per_minute": "%s a minute",
   "forkres.star_lifter.gui.idle_rate": "%s a minute per parallel",
   "forkres.star_lifter.gui.pick_depth": "pick a layer with a circuit",
-  "forkres.star_lifter.gui.separates": "SEPARATES INTO (CENTRIFUGE)",
-  "forkres.star_lifter.gui.circuit_hint": "Centrifuge circuit %s",
+  "forkres.star_lifter.gui.band_circuit": "Programmed circuit %s in the lifter",
   "forkres.star_lifter.gui.containment": "CONTAINMENT",
   "forkres.star_lifter.gui.containment_burn": "%s, %s a minute",
   "forkres.star_lifter.gui.containment.stable": "STABLE",
   "forkres.star_lifter.gui.containment.low": "LOW",
   "forkres.star_lifter.gui.containment.empty": "EMPTY",
   "forkres.star_lifter.gui.energy": "%s EU/t  (%s A %s)",
-  "forkres.star_lifter.gui.energy_none": "0 EU/t"
+  "forkres.star_lifter.gui.energy_none": "0 EU/t",
+  "forkres.star_lifter.gui.circuit": "circuit %s"
 }
