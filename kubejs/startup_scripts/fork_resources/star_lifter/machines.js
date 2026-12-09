@@ -2,9 +2,11 @@
  * The star lifter controllers: gtceu:star_lifter (Mk I, UHV) and gtceu:star_lifter_mk2 (Mk II, UEV). Each holds a
  * miniature star in a gyroscope of containment rings (geometry.js) and lifts stellar plasma off it; the programmed
  * circuit picks the depth. It forms only in Mercury orbit. Rates: constants.js. Render: the companion mod's
- * StarLifterRender (fork/mod), drawn while it runs.
+ * StarLifterRender (fork/mod), drawn while it runs. Screen: the companion mod's StarLifterMachine.
  */
 const StarLifterRenders = Java.loadClass("dev.monifork.forkres.client.render.starlifter.StarLifterRenders");
+// The controller class gives the star lifter its own screen (live star, depth gauge, yield, containment).
+const StarLifterMachine = Java.loadClass("dev.monifork.forkres.machine.starlifter.StarLifterMachine");
 const StarLifterModifierFunction = Java.loadClass("com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction");
 const StarLifterContentModifier = Java.loadClass("com.gregtechceu.gtceu.api.recipe.content.ContentModifier");
 const StarLifterParallelLogic = Java.loadClass("com.gregtechceu.gtceu.api.recipe.modifier.ParallelLogic");
@@ -57,6 +59,7 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
             .join(", ");
 
         event.create(t.id, "multiblock")
+            .machine(holder => new StarLifterMachine(holder, tier))
             .langValue(t.name)
             .rotationState(RotationState.NON_Y_AXIS)
             .recipeTypes("star_lifter")
