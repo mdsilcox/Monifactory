@@ -7,12 +7,13 @@
  *
  * Reads kubejs/config/forkres_capture.json every 10 ticks; on a new seq it can connect to the
  * local test server, close the open screen, hide the GUI, resize the window, use (right click) a
- * block, take a screenshot a few ticks later and sample the FPS counter, and writes the result to
+ * block, click the open screen, read an item's hover card, take a screenshot a few ticks later and sample the FPS
+ * counter, and writes the result to
  * kubejs/config/forkres_capture_out.json. Rhino rejects const or let inside a block, so every
  * name is declared at the top of its function.
  */
 let CapMinecraft, CapScreenshot, CapConnectScreen, CapTitleScreen, CapServerAddress, CapServerData;
-let CapHit, CapVec3, CapBlockPos, CapDirection, CapHand, CapEmiApi, CapEmiStack, CapLocation;
+let CapHit, CapVec3, CapBlockPos, CapDirection, CapHand, CapEmiApi, CapEmiStack, CapLocation, CapTooltipFlag;
 const capState = { tick: 0, seq: -1, samples: [], left: 0, out: {}, shot: null, shotAt: 0 };
 const capWrite = () => JsonIO.write("kubejs/config/forkres_capture_out.json", capState.out);
 if (global.forkResDev && Platform.isClientEnvironment()) {
@@ -30,8 +31,9 @@ if (global.forkResDev && Platform.isClientEnvironment()) {
     CapEmiApi = Java.loadClass("dev.emi.emi.api.EmiApi");
     CapEmiStack = Java.loadClass("dev.emi.emi.api.stack.EmiStack");
     CapLocation = Java.loadClass("net.minecraft.resources.ResourceLocation");
+    CapTooltipFlag = Java.loadClass("net.minecraft.world.item.TooltipFlag");
     ForgeEvents.onEvent("net.minecraftforge.event.TickEvent$ClientTickEvent", event => {
-        let mc, cmd, u, pos, rec, found;
+        let mc, cmd, u, pos, rec, found, lines;
         if (`${event.phase}` != "END") return;
         capState.tick++;
         mc = CapMinecraft.getInstance();
@@ -86,6 +88,18 @@ if (global.forkResDev && Platform.isClientEnvironment()) {
             pos = new CapBlockPos(Number(u[0]), Number(u[1]), Number(u[2]));
             capState.out.use = `${mc.gameMode.useItemOn(mc.player, CapHand.MAIN_HAND,
                 new CapHit(new CapVec3(Number(u[0]) + 0.5, Number(u[1]) + 0.5, Number(u[2])), CapDirection.NORTH, pos, false))}`;
+        }
+        // Click the open screen at GUI coordinates (screenshot pixels divided by the GUI scale), for example a tab.
+        if (cmd.click && mc.screen != null) {
+            mc.screen.mouseClicked(Number(cmd.click[0]), Number(cmd.click[1]), 0);
+            mc.screen.mouseReleased(Number(cmd.click[0]), Number(cmd.click[1]), 0);
+            capState.out.click = `${cmd.click[0]},${cmd.click[1]} on ${mc.screen.getClass().getSimpleName()}`;
+        }
+        // An item's hover card as text, the same lines a player sees (tooltip events included).
+        if (cmd.tooltip && mc.player != null) {
+            lines = [];
+            Item.of(`${cmd.tooltip}`).getTooltipLines(mc.player, CapTooltipFlag.NORMAL).forEach(l => lines.push(`${l.getString()}`));
+            capState.out.tooltip = lines;
         }
         // EMI: list recipe ids containing a string, open one recipe by id, or open an item's recipes or uses.
         if (cmd.emiFind) {

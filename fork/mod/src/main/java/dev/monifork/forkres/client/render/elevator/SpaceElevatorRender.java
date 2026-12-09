@@ -32,23 +32,22 @@ import java.util.WeakHashMap;
  * The space elevator: a Zenithium tether rising from the station's column into the sky, with blinking navigation
  * lights and waystation rings along it, so a built elevator looks finished even while idle. While it runs, climber
  * pods ride the tether (up empty, down glowing with their cargo's colors) and the running module's ring in the
- * station hall lights up and turns: amber for planetary freight, cyan for the space pump. Mk II has a thicker
+ * station pad lights up and turns: amber for planetary freight, pale blue for the space pump. Mk II has a thicker
  * tether, a second waystation, more pods and a third ring.
  *
- * <p>Local space (see {@link RenderContext}): the anchor is the foot of the tether in the middle of the hall, level
- * with the controller. The structure's frame column ends {@link #COLUMN_TOP} blocks above it; the render takes over
+ * <p>Local space (see {@link RenderContext}): the anchor is the foot of the tether in the middle of the pad, level
+ * with the controller. The structure's tether column ends {@code columnTop} blocks above it; the render takes over
  * from there.
  */
 public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
 
     public static final Codec<SpaceElevatorRender> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(1, 2).optionalFieldOf("tier", 1).forGetter(r -> r.tier),
-            ExtraCodecs.VECTOR3F.optionalFieldOf("anchor", new Vector3f(0, 0, 4)).forGetter(r -> r.anchor))
+            ExtraCodecs.VECTOR3F.optionalFieldOf("anchor", new Vector3f(0, 0, 6)).forGetter(r -> r.anchor),
+            Codec.FLOAT.optionalFieldOf("column_top", 16.5f).forGetter(r -> r.columnTop))
             .apply(i, SpaceElevatorRender::new));
     public static final DynamicRenderType<IMachineFeature, SpaceElevatorRender> TYPE = new DynamicRenderType<>(CODEC);
 
-    /** Top of the structure's Zenithium frame column, above the anchor. */
-    static final float COLUMN_TOP = 11.5f;
     /** How far above the world's build limit the drawn tether ends (it fades out on the way). */
     static final float ABOVE_BUILD_LIMIT = 256;
     /** Pods climb from the column to this height above the anchor, fading out as they leave. */
@@ -58,23 +57,26 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
     static final long PULSE_PERIOD = 440, BLINK_PERIOD = 60, WAYSTATION_PERIOD = 1600, RING_PERIOD = 200,
             POD_PERIOD = 400;
 
-    static final int TETHER = 0x23305E;      // Zenithium
-    static final int TETHER_GLOW = 0x8FE3FF; // Zenithium's secondary color
+    static final int TETHER = 0xE4E8EC;      // Zenithium (silver white since the Lunar Gantry look)
+    static final int TETHER_GLOW = 0xFFE6A0; // warm light, after the gantry's gold foil
     static final int NAV_LIGHT = 0xFF3B30;
-    static final int POD_HULL = 0x3A4250;
-    static final int[] MODULE_COLORS = { 0xFFB347, 0x6FE3FF }; // freight, pump
+    static final int POD_HULL = 0xCFCBC0;  // regolith ceramic, like the station
+    static final int[] MODULE_COLORS = { 0xFFB347, 0x8FC8FF }; // freight, pump
     private static final int[] FALLBACK = { 0xFFB347, 0xC2643A, 0x9CD3EA };
 
     private final int tier;
     private final Vector3f anchor;
+    /** Top face of the structure's tether column above the anchor (geometry.js columnTop): the drawn tether starts here. */
+    private final float columnTop;
     /**
-     * Per machine: {run fade 0 to 1, waystation turns, hall ring turns, tether pulse climb (0 to 1 of a cycle)}.
+     * Per machine: {run fade 0 to 1, waystation turns, pad ring turns, tether pulse climb (0 to 1 of a cycle)}.
      * The turns and the climb advance by the run fade each frame, so they ease to a stop when the machine goes idle
      * and start again where they left off, never jumping.
      */
     private final Map<MetaMachine, float[]> states = new WeakHashMap<>();
 
-    public SpaceElevatorRender(int tier, Vector3f anchor) {
+    public SpaceElevatorRender(int tier, Vector3f anchor, float columnTop) {
+        this.columnTop = columnTop;
         this.tier = tier;
         this.anchor = new Vector3f(anchor);
     }
@@ -91,7 +93,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
 
     @Override
     protected float reach() {
-        return 6;
+        return tier >= 2 ? 9 : 7; // the pad's radius plus one
     }
 
     @Override
@@ -126,7 +128,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         MetaMachine machine = feature.self();
         Vec3 c = anchorWorld(machine);
         double top = topWorldY(machine);
-        double r = reach() + 2 * tier; // waystation rings reach a little wider than the hall
+        double r = reach() + 2 * tier; // waystation rings reach a little wider than the pad
         return new AABB(c.x - r, c.y - 2, c.z - r, c.x + r, Math.max(top, c.y + POD_CEILING), c.z + r);
     }
 
@@ -188,8 +190,8 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         int segments = ctx.byLod(24, 12, 6);
         float w = tetherHalfWidth() * (ctx.lod() == 2 ? 1.6f : 1f); // stays visible as a line from afar
         for (int i = 0; i < segments; i++) {
-            float y0 = Mth.lerp((float) i / segments, COLUMN_TOP, topLocal);
-            float y1 = Mth.lerp((float) (i + 1) / segments, COLUMN_TOP, topLocal);
+            float y0 = Mth.lerp((float) i / segments, columnTop, topLocal);
+            float y1 = Mth.lerp((float) (i + 1) / segments, columnTop, topLocal);
             float a0 = 0.95f * (1 - (float) i / segments);
             float a1 = 0.95f * (1 - (float) (i + 1) / segments);
             strip(ctx, vc, y0, y1, w, TETHER, a0, a1);
@@ -200,7 +202,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
     // Idle, only the steady core stays.
     private void drawTetherGlow(RenderContext ctx, VertexConsumer vc, float topLocal, float run, float pulseCycle) {
         float core = 0.10f + 0.25f * run;
-        Vector3f from = new Vector3f(0, COLUMN_TOP - 11, 0); // from the hall floor, up through the frame column
+        Vector3f from = new Vector3f(0, 1.5f, 0); // from the anchor pad, up through the tether column
         Vector3f to = new Vector3f(0, Math.min(topLocal, 260), 0);
         RenderKit.beam(ctx, vc, from, to, tetherHalfWidth() * 2.2f, TETHER_GLOW, TETHER_GLOW, core, 0);
         if (run <= 0) return;
@@ -208,7 +210,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         // 220 blocks a cycle at full speed; the climb eases in and out with the run fade (see step).
         float climb = pulseCycle * 220f;
         for (int i = 0; i < pulses; i++) {
-            float y = COLUMN_TOP + ((climb + i * 37f) % 220f);
+            float y = columnTop + ((climb + i * 37f) % 220f);
             float a = 0.7f * run * (1 - y / 240f);
             RenderKit.glow(ctx, vc, 0, y, 0, 0.6f + 0.3f * tier, TETHER_GLOW, a, 8);
         }
@@ -219,7 +221,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         float blink = phase(ctx, BLINK_PERIOD) < 0.4f ? 1 : 0.15f;
         int count = ctx.byLod(10, 7, 5);
         for (int i = 0; i < count; i++) {
-            float y = COLUMN_TOP + 1 + i * 24f;
+            float y = columnTop + 1 + i * 24f;
             if (y > topLocal) break;
             RenderKit.glow(ctx, vc, 0, y, 0, 0.9f, NAV_LIGHT, 0.85f * blink, 8);
         }
@@ -258,7 +260,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         }
     }
 
-    // Station rings in the hall: one per module set (and a third outer ring on Mk II). Idle they are faint;
+    // Station rings on the pad: one per module set (and a third outer ring on Mk II). Idle they are faint;
     // the running module's ring brightens, turns and carries a light per tier.
     private void drawStationRings(RenderContext ctx, VertexConsumer vc, float run, int module, float turns) {
         int seg = ctx.byLod(56, 32, 16);
@@ -268,7 +270,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
             int color = i < MODULE_COLORS.length ? MODULE_COLORS[i] : TETHER_GLOW;
             float level = active ? run : 0;
             float radius = 2.5f + 0.75f * i; // clears the 3x3 anchor column (corners at 2.12)
-            float y = i == 2 ? 3.6f : 0.5f; // Mk II's third ring floats around the collar above the roof
+            float y = i == 2 ? 9.4f : 0.5f; // Mk II's third ring floats just under the first halo
             // Only the running module's ring turns, and only while the machine runs (see step).
             float turn = active ? turns * Mth.TWO_PI * (i % 2 == 0 ? 1 : -1) : 0;
             Quaternionf spin = new Quaternionf().rotateY(turn);
@@ -329,7 +331,7 @@ public class SpaceElevatorRender extends ForkRender<SpaceElevatorRender> {
         boolean up = phase < 0.5f;
         float f = up ? phase * 2 : (1 - phase) * 2; // 0 at the column, 1 at the ceiling
         float eased = f * f * (3 - 2 * f);
-        float y = Mth.lerp(eased, COLUMN_TOP + 1, POD_CEILING);
+        float y = Mth.lerp(eased, columnTop + 1, POD_CEILING);
         float visible = Mth.clamp((1 - f) * 4, 0, 1) * Mth.clamp(f * 20 + 0.3f, 0, 1);
         return new float[] { y, visible, up ? 1 : -1 };
     }

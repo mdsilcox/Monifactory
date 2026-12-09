@@ -1,9 +1,10 @@
 /**
  * Space elevator: the recipe type, the recipe modifier and the two controllers (Mk I at LuV, Mk II at ZPM).
  *
- * The base station is a 9 by 9 hall with a Zenithium tether column rising out of its roof. Module items in an input
- * bus pick which recipe sets run and how many in parallel; a programmed circuit picks the recipe. The companion
- * mod draws the tether on into the sky, climber pods riding it while it runs and the station's module rings.
+ * The base station is the Lunar Gantry (geometry.js): a round walled pad, with pillars and halos bracing a
+ * Zenithium tether. Module items in an input bus pick which recipe sets run and how many in parallel; a programmed
+ * circuit picks the recipe. The companion mod draws the tether on into the sky, climber pods riding it while it runs
+ * and the station's module rings. The controller's screen is the companion mod's SpaceElevatorMachine.
  *
  * Rates and parallels live in kubejs/server_scripts/fork_resources/space_elevator/constants.js.
  */
@@ -86,7 +87,7 @@ GTCEuStartupEvents.registry("gtceu:recipe_type", event => {
     event.create("space_elevator")
         .category("multiblock")
         .setEUIO("in")
-        .setMaxIOSize(3, 9, 1, 6)
+        .setMaxIOSize(3, 12, 1, 6)
         .setSlotOverlay(false, false, GuiTextures.MOLECULAR_OVERLAY_1)
         .setProgressBar(GuiTextures.PROGRESS_BAR_ARROW_MULTIPLE, FillDirection.DOWN_TO_UP)
         .setSound(GTSoundEntries.ELECTROLYZER);
@@ -94,55 +95,27 @@ GTCEuStartupEvents.registry("gtceu:recipe_type", event => {
 
 GTCEuStartupEvents.registry("gtceu:machine", event => {
     const Renders = Java.loadClass("dev.monifork.forkres.client.render.elevator.SpaceElevatorRenders");
+    // The controller's screen: a tether view, the cargo and the modules, with GT's own text one tab away.
+    const ElevatorMachine = Java.loadClass("dev.monifork.forkres.machine.elevator.SpaceElevatorMachine");
 
-    /**
-     * The station, as layers from the floor up; each layer is 9 rows from the back of the structure to its front,
-     * read left to right. FactoryBlockPattern wants aisles (front-to-back slices, bottom row first), so the layers
-     * are turned into aisles below. The controller (@) sits in the middle of the front glass wall.
-     */
-    const layers = tier => {
-        const any = "#########";
-        const hall = front => ["FGGGGGGGF", "G       G", "G       G", "G  AAA  G", "G  ATA  G", "G  AAA  G",
-            "G       G", "G       G", front];
-        const corners = (inner, z) => z == 0 || z == 8 ? "P" + inner.substring(1, 8) + "P" : inner;
-        const collar = [any, any, any, "###AAA###", "###ATA###", "###AAA###", any, any, any];
-        const column = [any, any, any, any, "####T####", any, any, any, any];
-        // Frame pylons at the roof's four corners: three blocks tall on Mk I, six on Mk II.
-        const withPylons = layer => layer.map((row, z) => corners(row, z));
-        const floor = ["CCCCCCCCC", "CXXXXXXXC", "CXCCCCCXC", "CXCAAACXC", "CXCAAACXC", "CXCAAACXC", "CXCCCCCXC",
-            "CXXXXXXXC", "CCCCCCCCC"];
-        const roof = ["XCCCCCCCX", "CCCCCCCCC", "CCCCCCCCC", "CCCAAACCC", "CCCATACCC", "CCCAAACCC", "CCCCCCCCC",
-            "CCCCCCCCC", "XCCCCCCCX"];
-        const upper = tier >= 2
-            ? [withPylons(collar), withPylons(column), withPylons(column), withPylons(collar), withPylons(column),
-                withPylons(column), column, column, collar]
-            : [withPylons(collar), withPylons(column), withPylons(column), column, column, column, column, column,
-                collar];
-        return [floor, hall("FGGG@GGGF"), hall("FGGGGGGGF"), roof].concat(upper);
-    };
-
-    // Aisle z (back to front) of the layers: one string per layer, bottom first.
-    const aisles = tier => {
-        const l = layers(tier);
-        const out = [];
-        for (let z = 0; z < 9; z++) out.push(l.map(layer => layer[z]));
-        return out;
-    };
-
+    // The Lunar Gantry (geometry.js): Mk I in osmium, Mk II in naquadah alloy. Both stand on gray steel pillars (the
+    // owner's palette; ruridit and iridium frames render teal) and share the anchor, the glass and the tether.
     [
         {
             id: "space_elevator", tier: 1, name: "Space Elevator",
-            casing: "kubejs:space_elevator_casing", trim: "kubejs:space_elevator_casing", frame: GTMaterials.Europium,
+            casing: "kubejs:space_elevator_casing", trim: "kubejs:space_elevator_trim", pillar: GTMaterials.Steel,
         },
         {
             id: "space_elevator_mk2", tier: 2, name: "Space Elevator Mk II",
             casing: "kubejs:space_elevator_casing_mk2", trim: "kubejs:space_elevator_trim_mk2",
-            frame: GTMaterials.NaquadahAlloy,
+            pillar: GTMaterials.Steel,
         },
     ].forEach(spec => {
         const casingId = spec.casing.split(":")[1];
+        const layout = SpaceElevatorGeometry.layout(spec.tier);
         event.create(spec.id, "multiblock")
             .langValue(spec.name)
+            .machine(holder => new ElevatorMachine(holder))
             .rotationState(RotationState.NON_Y_AXIS)
             // The tether always points up: no tipping the controller over with a wrench.
             .allowExtendedFacing(false)
@@ -154,32 +127,26 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
             ])
             .appearanceBlock(() => Block.getBlock(spec.casing))
             .pattern(definition => {
-                let builder = FactoryBlockPattern.start();
-                // Thirteen layers, passed one by one: Rhino can pick the wrong overload for a JS array.
-                aisles(spec.tier).forEach(a => {
-                    builder = builder.aisle(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11],
-                        a[12]);
-                });
-                return builder
+                const pattern = FactoryBlockPattern.start();
+                layout.aisles.forEach(rows => pattern.aisle(rows));
+                return pattern
                     .where("@", Predicates.controller(Predicates.blocks(definition.get())))
-                    .where("C", Predicates.blocks(spec.casing).setMinGlobalLimited(70)
+                    .where("C", Predicates.blocks(spec.casing).setMinGlobalLimited(layout.minCasings)
                         .or(Predicates.autoAbilities(definition.getRecipeTypes()))
                         .or(Predicates.abilities(PartAbility.MAINTENANCE).setExactLimit(1)))
+                    .where("S", Predicates.blocks(spec.casing))
                     .where("X", Predicates.blocks(spec.trim))
                     .where("A", Predicates.blocks("kubejs:space_elevator_anchor_casing"))
                     .where("G", Predicates.blocks("kubejs:space_elevator_glass"))
                     .where("T", Predicates.frames(GTMaterials.get("zenithium")))
-                    .where("F", Predicates.frames(spec.frame))
-                    .where("P", Predicates.frames(spec.frame))
-                    .where(" ", Predicates.air())
+                    .where("F", Predicates.frames(spec.pillar))
                     .where("#", Predicates.any())
                     .build();
             })
             .model(GTMachineModels.createWorkableCasingMachineModel(ForkRes.casingTexture(casingId),
                 GTCEu.id("block/multiblock/fusion_reactor"))
-                // The render's anchor is the tether's foot: the middle of the hall, 4 blocks behind the controller,
-                // level with it. The tether column's top is 11 blocks above that.
+                // The render's anchor is the tether's foot: the middle of the pad, level with the controller.
                 ["andThen(java.util.function.Consumer)"](b => b.addDynamicRenderer(() =>
-                    Renders.elevator(spec.tier, 0, 0, 4))));
+                    Renders.elevator(spec.tier, layout.anchor.x, layout.anchor.y, layout.anchor.z, layout.columnTop))));
     });
 });

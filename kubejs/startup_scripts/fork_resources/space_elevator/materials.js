@@ -11,7 +11,8 @@
 GTCEuStartupEvents.registry("gtceu:material", event => {
     event.create("zenithium")
         .ingot()
-        .color(0x23305E).secondaryColor(0x8FE3FF)
+        // Silver white, the tether of the Lunar Gantry look the owner picked (feedback round 1, 2026-12-08).
+        .color(0xE4E8EC).secondaryColor(0x9AA8B8)
         .iconSet("shiny")
         .components("4x naquadah_alloy", "2x osmium", "1x europium", "2x graphene")
         .blastTemp(7200, "higher", GTValues.VA[GTValues.LuV], 1200)

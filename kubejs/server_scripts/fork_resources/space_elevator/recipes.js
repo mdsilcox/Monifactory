@@ -1,7 +1,7 @@
 /**
  * Space elevator recipes, all behind doForkResources: the Zenithium tether alloy, the station's blocks, the module
- * items, the planetary samples, both controllers, and the elevator's own recipes (planetary freight and the space
- * pump). Rates come from constants.js.
+ * items, the planetary samples, both controllers, and the elevator's own recipes (planetary freight, the orbit pump
+ * and the planetary siphon). Rates come from constants.js.
  *
  * GT makes Zenithium's forms (ingot, plates, rods, fine wire, frame) and its blast furnace step from the material
  * itself; with the flag off nothing makes Zenithium dust, so those recipes never run.
@@ -35,6 +35,12 @@ if (doForkResources) {
             .circuit(6)
             .duration(50)
             .EUt(volts.zpm);
+        gt.assembler(id("trim"))
+            .itemInputs("4x gtceu:osmium_plate", "8x gtceu:gold_foil", "gtceu:europium_frame")
+            .itemOutputs("2x kubejs:space_elevator_trim")
+            .circuit(7)
+            .duration(50)
+            .EUt(volts.luv);
         gt.assembler(id("trim_mk2"))
             .itemInputs("4x gtceu:trinium_plate", "2x gtceu:naquadah_alloy_plate", "gtceu:naquadah_alloy_frame")
             .itemOutputs("2x kubejs:space_elevator_trim_mk2")
@@ -71,8 +77,9 @@ if (doForkResources) {
             .EUt(volts.luv);
 
         // Samples: a sealed cell of the planet's own stone. The stone exists only on that planet, so a freight
-        // route opens only once you have been there (Mars, Venus and Mercury by IV, Glacio by ZPM).
+        // route opens only once you have been there (the Moon, Mars, Venus and Mercury by IV, Glacio by ZPM).
         [
+            ["moon", "ad_astra:moon_stone", "ad_astra:moon_sand"],
             ["mars", "ad_astra:mars_stone", "ad_astra:mars_sand"],
             ["venus", "ad_astra:venus_stone", "ad_astra:venus_sand"],
             ["mercury", "ad_astra:mercury_stone", "ad_astra:mercury_cobblestone"],
@@ -108,10 +115,8 @@ if (doForkResources) {
                 .notConsumable(`kubejs:space_elevator_sample_${route.planet}`)
                 .circuit(route.circuit)
                 .inputFluids(`gtceu:rocket_fuel ${rates.freight.fuel}`);
-            const item = ore => `${ore[0]}x gtceu:raw_${ore[1]}`;
             // One call per output: GT's itemOutputs appends, and a JS array can reach the wrong overload.
-            route.ores.filter(ore => ore.length < 3).forEach(ore => recipe.itemOutputs(item(ore)));
-            route.ores.filter(ore => ore.length > 2).forEach(ore => recipe.chancedOutput(item(ore), ore[2], 0));
+            route.ores.forEach(ore => recipe.itemOutputs(`${ore[0]}x gtceu:raw_${ore[1]}`));
             recipe.addDataNumber("forkres_module", 0)
                 .addDataNumber("forkres_min_tier", route.tier)
                 .addData("forkres_colors", route.colors)
@@ -124,11 +129,25 @@ if (doForkResources) {
             const recipe = gt.space_elevator(id(`pump_${set.name}`))
                 .notConsumable("kubejs:space_elevator_pump_module")
                 .circuit(set.circuit);
-            set.fluids.forEach(f => recipe.outputFluids(`gtceu:${f[0]} ${f[1]}`));
+            set.fluids.forEach(f => recipe.outputFluids(`${f[0]} ${f[1]}`));
             recipe.addDataNumber("forkres_module", 1)
                 .addDataNumber("forkres_min_tier", set.tier)
                 .addData("forkres_colors", set.colors)
                 .duration(rates.pump.seconds * 20)
+                .EUt(volts[set.voltage]);
+        });
+
+        // Planetary siphon: the pump module and a planet's sample draw that planet's own fluids.
+        rates.siphon.sets.forEach(set => {
+            const recipe = gt.space_elevator(id(`siphon_${set.planet}`))
+                .notConsumable("kubejs:space_elevator_pump_module")
+                .notConsumable(`kubejs:space_elevator_sample_${set.planet}`)
+                .circuit(set.circuit);
+            set.fluids.forEach(f => recipe.outputFluids(`${f[0]} ${f[1]}`));
+            recipe.addDataNumber("forkres_module", 1)
+                .addDataNumber("forkres_min_tier", set.tier)
+                .addData("forkres_colors", set.colors)
+                .duration(rates.siphon.seconds * 20)
                 .EUt(volts[set.voltage]);
         });
     });

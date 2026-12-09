@@ -18,8 +18,9 @@
     {"id": "star_lifter_glass_mk2", "style": "glass", "material": "infinity", "rgb": "FFFFFF"},
     {"id": "space_elevator_casing", "style": "plated", "material": "osmium", "rgb": "54AFFF"},
     {"id": "space_elevator_casing_mk2", "style": "robust", "material": "naquadah_alloy", "rgb": "323232"},
+    {"id": "space_elevator_trim", "style": "plated", "material": "gold", "rgb": "FDF55F"},
     {"id": "space_elevator_trim_mk2", "style": "plated", "material": "trinium", "rgb": "81808A"},
-    {"id": "space_elevator_anchor_casing", "style": "sturdy", "material": "zenithium", "rgb": "23305E"},
+    {"id": "space_elevator_anchor_casing", "style": "sturdy", "material": "zenithium", "rgb": "E4E8EC"},
     {"id": "space_elevator_glass", "style": "glass", "material": "europium", "rgb": "20FFFF"}
   ]
 }

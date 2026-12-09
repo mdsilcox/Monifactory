@@ -81,6 +81,8 @@ Even when copied in, it does nothing unless `kubejs\config\forkres_dev.json` exi
    | `hideGui: true` or `false` | the same as F1 |
    | `windowSize: [w, h]` | resize the window, for example `[1600, 900]` |
    | `use: [x, y, z]` | right click the block there, for example a controller to open its screen |
+   | `click: [x, y]` | left click the open screen at GUI coordinates (screenshot pixels / GUI scale), for example a tab |
+   | `tooltip: "id"` | write the item's hover card lines to the out file as `tooltip` |
    | `shot: "name"`, `shotDelay: ticks` | save `screenshots\name.png` after `shotDelay` ticks (default 6) |
    | `fps: n` | sample the FPS counter once a second, `n` times; the out file gets `fps: [...]` |
    | `emiFind: "text"` | list up to 16 EMI recipe ids containing the text, with their categories, as `emiFound` |
@@ -95,6 +97,14 @@ Even when copied in, it does nothing unless `kubejs\config\forkres_dev.json` exi
 
 Before you commit, delete `zz_dev_capture.js`, `forkres_capture.json` and `forkres_capture_out.json` from
 `kubejs\` in your worktree (they are not gitignored).
+
+## Space elevator build
+
+`build-elevator.txt` builds both space elevators (Mk I on x 38, Mk II on x 62, controllers on z 10 facing north),
+powered and fed: Mk I hauls Mars freight, Mk II pumps noble gases. Run it from the console after `--serve`:
+`grep -vE '^\s*(#|$)' fork/test-instance/build-elevator.txt | docker exec -i forkres-harness rcon-cli`. It is
+generated from the pattern in `space_elevator/geometry.js`: after a structure change, rerun
+`node fork/test-instance/build-elevator.mjs`.
 
 ## Clean up
 

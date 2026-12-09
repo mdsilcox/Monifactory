@@ -82,10 +82,8 @@ def jitter(c: tuple, x: int, y: int, salt: int, amt: int = 5) -> tuple:
 # Accent palettes, shared by the designs
 VOID = {"W": rgba(0xFFD8FF), "V": rgba(0xE07EFF), "v": rgba(0xA040E0), "u": rgba(0x4A1678), "n": rgba(0x220A3A)}
 GREEN = {"G": rgba(0xB8FFC8), "g": rgba(0x52D878), "q": rgba(0x1E6E3C)}
-CYAN = {"C": rgba(0xD2FFFF), "c": rgba(0x3FE0FF), "e": rgba(0x1478A0)}
 GOLD = {"O": rgba(0xFFE27A), "o": rgba(0xD6A23A), "p": rgba(0x825A1E)}
 EMBER = {"F": rgba(0xFFD678), "f": rgba(0xFF8C28), "r": rgba(0x962F10), "s": rgba(0x46180C)}
-HAZARD = {"Y": rgba(0xF6C834), "y": rgba(0xC4961E), "B": rgba(0x222226), "b": rgba(0x3A3A40)}
 GLINT = {"k": (255, 255, 255, 170), "K": (255, 255, 255, 95)}
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -294,32 +292,61 @@ def vm_accent(x, y):  # darmstadtium conduit: chevrons pointing down the drill
     return "G" if k == 0 else "g" if k == 1 else "q" if k == 2 else "4" if k == 3 else "2" if k == 7 else "3"
 
 
-def se_lines(x, y):
-    return y in (7, 15) or x == 15 or (x == 7 and y < 7) or (x == 11 and 7 < y < 15)
+# Space elevator, the Lunar Gantry look the owner picked in feedback round 1 (2026-12-08): regolith-gray ceramic,
+# gold foil, a black anchor and dark solar glass.
+SE_REGOLITH, SE_GOLD, SE_ANCHOR, SE_SOLAR = 0xBDB8AC, 0xD9A520, 0x2A2A30, 0x22304E
 
 
-def se_hull(line):
-    """Space elevator hull: staggered panels, lit below and right of each panel line, a running light."""
+def se_regolith(mk2: bool):
+    """Ceramic tiles dusted with regolith: seams lit on their top and left edges, gold rivets. Mk II has smaller
+    tiles and a gold foil inlay band across the middle, so the grander station reads richer up close."""
+    size = 4 if mk2 else 8
+
     def f(x, y):
-        if (x, y) == (13, 3):
-            return "C"
-        if (x, y) in ((12, 3), (13, 4)):
-            return "c"
-        if se_lines(x, y):
-            return line
-        if se_lines(x, y - 1) or se_lines(x - 1, y):
-            return "5"
-        if se_lines(x, y + 1) or se_lines(x + 1, y):
-            return "2"
-        if (x, y) in ((2, 2), (5, 2), (2, 12), (5, 12), (9, 9), (13, 9), (9, 12), (13, 12)):
+        if mk2 and y in (7, 8):
+            return "O" if y == 7 else "o"
+        if mk2 and y in (6, 9):
             return "1"
-        return "3"
+        if (x, y) in ((2, 2), (10, 10)) or (mk2 and (x, y) in ((2, 12), (13, 3))):
+            return "O"
+        if x % size == size - 1 or y % size == size - 1:
+            return "1"
+        if x % size == 0 or y % size == 0:
+            return "5"
+        n = noise(x, y, 31, 50)
+        return "4" if n > 38 else "2" if n < -40 else "3"
     return f
 
 
-def hazard(x, y):
-    k = (x + y) % 8
-    return "Y" if k in (0, 1, 2) else "y" if k == 3 else "B" if k in (4, 5, 6) else "b"
+def se_foil(x, y):
+    """Crinkled gold foil, like spacecraft insulation: creases at two angles, catching the light unevenly."""
+    a = (x + 2 * y + noise(x, y, 5, 1)) % 7
+    b = (2 * x - y + 16) % 5
+    if a == 0:
+        return "5"
+    if b == 0:
+        return "1"
+    if a == 1:
+        return "4"
+    return "3" if noise(x, y, 17, 50) > -20 else "2"
+
+
+def se_foil_mk2(x, y):
+    """Gold foil panel held in a gunmetal trinium frame with rivets at the corners."""
+    if x in (0, 15) or y in (0, 15):
+        return "b"
+    if x in (1, 14) or y in (1, 14):
+        return "B" if (x, y) not in ((1, 1), (14, 1), (1, 14), (14, 14)) else "O"
+    return se_foil(x, y)
+
+
+def se_solar(x, y):
+    """Dark solar glass: 4x4 cells with lighter grid lines and a busbar."""
+    if x % 4 == 3 or y % 4 == 3:
+        return "Q"
+    if x % 8 == 1 and y % 4 == 1:
+        return "q"
+    return None
 
 
 def anchor(x, y):  # zenithium anchor plate: a gold clamp ring with four radial bars
@@ -388,10 +415,6 @@ def vm_glass3(x, y):  # drifting void motes
     return "m" if noise(x, y, 7, 50) > 46 else None
 
 
-def lattice(x, y):
-    return "Q" if (x + y) % 8 == 0 or (x - y) % 8 == 0 else None
-
-
 def filament(x, y):
     on_x, on_y = x % 8 == 3, y % 8 == 3
     return "f" if on_x and on_y else "r" if on_x or on_y else None
@@ -438,16 +461,28 @@ def casing_designs(entries: dict) -> dict:
     add("void_miner_glass_mk4", glass_interior("t", vm_glass4), lambda p, s: bevel(p, s, ("0", "3"), ("0", "1")),
         pal("void_miner_glass_mk4", lo=0.20, hi=0.40, **VOID, t=(40, 12, 64, 96)), rough="")
 
-    add("space_elevator_casing", se_hull("1"), lambda p, s: bevel(p, s, ("1",), ("1",)),
-        pal("space_elevator_casing", lo=0.60, hi=0.72, **CYAN))
-    add("space_elevator_casing_mk2", se_hull("c"), lambda p, s: bevel(p, s, ("0",), ("0",)),
-        pal("space_elevator_casing_mk2", lo=0.24, hi=0.34, **CYAN))
-    add("space_elevator_trim_mk2", hazard, bevel, pal("space_elevator_trim_mk2", **HAZARD), rough="")
+    # Space elevator: the owner's palette, not the casing materials' own colors (see SE_REGOLITH above).
+    def se_pal(color, lo, hi, **extra):
+        p = ramp(color, lo, hi)
+        p.update(GLINT)
+        p.update(extra)
+        return p
+
+    gunmetal = {"B": rgba(0x5A5C62), "b": rgba(0x3A3C42)}
+    add("space_elevator_casing", se_regolith(False), lambda p, s: bevel(p, s, ("1",), ("0",)),
+        se_pal(SE_REGOLITH, 0.62, 0.70, **GOLD))
+    add("space_elevator_casing_mk2", se_regolith(True), lambda p, s: bevel(p, s, ("0", "5"), ("0", "1")),
+        se_pal(SE_REGOLITH, 0.66, 0.74, **GOLD))
+    add("space_elevator_trim", se_foil, lambda p, s: bevel(p, s, ("1",), ("0",)),
+        se_pal(SE_GOLD, 0.44, 0.52), rough="")
+    add("space_elevator_trim_mk2", se_foil_mk2, lambda p, s: bevel(p, s, ("0",), ("0",)),
+        se_pal(SE_GOLD, 0.48, 0.56, **gunmetal, **GOLD), rough="")
     add("space_elevator_anchor_casing", anchor,
         lambda p, s: bevel(p, s, ("0", "4"), ("0", "1"), [[p["o"], p["o"]], [p["o"], p["O"]]]),
-        pal("space_elevator_anchor_casing", lo=0.30, hi=0.42, **GOLD))
-    add("space_elevator_glass", glass_interior("t", lattice), lambda p, s: bevel(p, s, ("1", "4"), ("0", "2")),
-        pal("space_elevator_glass", lo=0.42, hi=0.55, t=(120, 240, 255, 46), Q=(170, 255, 255, 105)), rough="")
+        se_pal(SE_ANCHOR, 0.14, 0.20, **GOLD))
+    add("space_elevator_glass", glass_interior("t", se_solar), lambda p, s: bevel(p, s, ("1", "4"), ("0", "2")),
+        se_pal(SE_REGOLITH, 0.58, 0.66, t=(24, 34, 62, 200), Q=(70, 96, 150, 220), q=(150, 170, 210, 230)),
+        rough="")
 
     add("star_lifter_casing", star_casing, lambda p, s: bevel(p, s, ("0", "3"), ("0", "1")),
         pal("star_lifter_casing", lo=0.24, hi=0.34, **EMBER))
@@ -578,6 +613,17 @@ CAPSULE_BOTTOM = ["...0abbbbbbba0..", "...0dcccccccb0..", "....000000000..."]
 
 SAMPLES = {
     # planet -> (Ad Astra stone texture, contents rows (9 x 9), extra colors)
+    "moon": ("moon_stone", [  # regolith with a fleck of glassy ilmenite
+        "gGggggggh",
+        "gGggggggh",
+        "gGggggggh",
+        "gGggggggh",
+        "gGgSSgggh",
+        "gSSRRSRgh",
+        "SRRRIRRRr",
+        "RRSRRRRrr",
+        "rRRrrRrrr",
+    ], {"I": rgba(0x2A2C34)}),
     "mars": ("mars_stone", [
         "gGggggggh",
         "gGggggggh",
