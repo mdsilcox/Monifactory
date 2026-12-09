@@ -19,59 +19,90 @@ const StarLifterConstants = {
     /**
      * One recipe per depth, picked by programmed circuit. Per run: containment fluid burned (mB), plasma lifted
      * (mB), duration (ticks), voltage and amps. colors: the render's star, corona and stream colors (0xRRGGBB).
+     *
+     * Owner feedback, 2026-12-08: far more output, more variety, far quicker, for the same or less power. A full
+     * Mk I (2 parallels) lifts 120 buckets a minute at 2 UHV amps; a full Mk II on the core, 240 at 4 UEV amps.
      */
     depths: {
         shallow: {
             depth: 1, circuit: 1, minTier: 1, name: "Photospheric",
-            containment: 50, plasma: 2000, duration: 200, voltage: "uhv", amps: 1,
+            containment: 10, plasma: 2000, duration: 40, voltage: "uhv", amps: 1,
             colors: [0xFFE9A8, 0xFFB347, 0xBFE3FF, 0xFFF4D6, 0x9FD0FF],
         },
-        // A bulk source of light elements at UHV: see the comparison at separation.middle.
         middle: {
             depth: 2, circuit: 2, minTier: 1, name: "Radiative",
-            containment: 100, plasma: 8000, duration: 300, voltage: "uhv", amps: 2,
+            containment: 10, plasma: 2000, duration: 40, voltage: "uhv", amps: 1,
             colors: [0xFF8A3D, 0xFF4E1F, 0x7CFFB2, 0xFF5D7A, 0xFFC24D],
         },
         deep: {
             depth: 3, circuit: 3, minTier: 2, name: "Core",
-            containment: 250, plasma: 1000, duration: 400, voltage: "uev", amps: 1,
+            containment: 20, plasma: 2000, duration: 40, voltage: "uev", amps: 1,
             colors: [0xA8C4FF, 0x5A3BFF, 0xFFD34D, 0xD8E0E8, 0x7DFF6A],
         },
     },
 
     /**
-     * Separation of 1000 mB of each plasma in a centrifuge: item outputs as [id, count, chance out of 10000
-     * (10000 = always)], fluid outputs as [id, mB].
+     * Separation of 1000 mB of each plasma in a centrifuge, in two fractions picked by the centrifuge's programmed
+     * circuit: the bulk elements of that layer (circuit 1) or its plasmas and rare outputs (circuit 2). Item outputs
+     * as [id, count, chance out of 10000 (10000 = always)], fluid outputs as [id, mB].
+     *
+     * Separation is cheap (ZPM, 1 s) so the lift is the running cost; one UHV centrifuge keeps up with a full Mk I.
+     * The GT plasmas are a trickle: burned in a plasma turbine they give back at most about a quarter of the EU it
+     * took to lift and separate them. The elements it makes can still feed GT's fusion reactor like any other source
+     * of them (silicon and magnesium into iron plasma, tritium into helium plasma), which spec section 5 leaves
+     * unguarded at this tier.
      */
     separation: {
-        voltage: "uhv", duration: 200,
+        voltage: "zpm", duration: 20,
         shallow: {
-            items: [],
-            fluids: [["gtceu:hydrogen", 8000], ["gtceu:helium", 3000], ["gtceu:helium_3", 1000]],
+            bulk: {
+                circuit: 1,
+                items: [["gtceu:lithium_dust", 4, 10000], ["gtceu:beryllium_dust", 2, 10000], ["gtceu:boron_dust", 2, 10000]],
+                fluids: [["gtceu:hydrogen", 16000], ["gtceu:helium", 8000], ["gtceu:helium_3", 2000], ["gtceu:deuterium", 2000]],
+            },
+            rare: {
+                circuit: 2,
+                items: [],
+                fluids: [["gtceu:helium_plasma", 200], ["gtceu:tritium", 1000], ["gtceu:helium_3", 4000], ["gtceu:deuterium", 4000]],
+            },
         },
-        /*
-         * Middle is a bulk source, never a cheaper one. Per 1000 mB of radiative plasma: lifting costs
-         * 2 A x 1,966,080 EU/t x 300 t / 8 = 147.5M EU and separating 1,966,080 x 200 = 393.2M, so 540.7M EU in all,
-         * for 62 units (a dust or 1000 mB each), 8.72M EU a unit even split evenly. The cheapest existing machine
-         * step for each, from the normal-mode recipe dump: carbon 160 (sugar electrolysis), magnesium 1,200
-         * (magnesia), silicon 1,800 (silicon dioxide), oxygen 480 (hydrogen peroxide), nitrogen 480 (ammonia) and
-         * neon 7.68M (liquid nether air distillation: 1,920 EU/t x 2,000 t for 500 mB). Every element costs more
-         * here, neon included. What the lifter offers instead is volume with no feedstock: one Mk I run
-         * (15 s, 2 parallel) gives 16,000 mB of plasma, 992 units once separated.
-         */
         middle: {
-            items: [["gtceu:carbon_dust", 16, 10000], ["gtceu:magnesium_dust", 8, 10000], ["gtceu:silicon_dust", 8, 10000]],
-            fluids: [["gtceu:oxygen", 16000], ["gtceu:nitrogen", 12000], ["gtceu:neon", 2000]],
+            bulk: {
+                circuit: 1,
+                items: [
+                    ["gtceu:carbon_dust", 16, 10000], ["gtceu:magnesium_dust", 8, 10000], ["gtceu:silicon_dust", 8, 10000],
+                    ["gtceu:sodium_dust", 4, 10000], ["gtceu:aluminium_dust", 4, 10000], ["gtceu:sulfur_dust", 4, 10000],
+                ],
+                fluids: [["gtceu:oxygen", 16000], ["gtceu:nitrogen", 12000], ["gtceu:neon", 2000], ["gtceu:argon", 1000]],
+            },
+            rare: {
+                circuit: 2,
+                items: [],
+                fluids: [
+                    ["gtceu:oxygen_plasma", 50], ["gtceu:nitrogen_plasma", 25], ["gtceu:neon", 4000], ["gtceu:argon", 2000],
+                    ["gtceu:krypton", 1000], ["gtceu:xenon", 500],
+                ],
+            },
         },
         deep: {
-            items: [
-                ["gtceu:iron_dust", 8, 10000], ["gtceu:nickel_dust", 4, 10000],
-                ["gtceu:platinum_group_sludge_dust", 2, 10000], ["gtceu:gold_dust", 2, 10000],
-                ["gtceu:uranium_dust", 1, 10000],
-                // "A little neutronium": a quarter of a dust, one run in four.
-                ["gtceu:small_neutronium_dust", 1, 2500],
-            ],
-            fluids: [],
+            bulk: {
+                circuit: 1,
+                items: [
+                    ["gtceu:iron_dust", 16, 10000], ["gtceu:nickel_dust", 8, 10000], ["gtceu:cobalt_dust", 4, 10000],
+                    ["gtceu:chromium_dust", 4, 10000], ["gtceu:titanium_dust", 4, 10000], ["gtceu:manganese_dust", 4, 10000],
+                ],
+                fluids: [["gtceu:iron_plasma", 50], ["gtceu:nickel_plasma", 25]],
+            },
+            rare: {
+                circuit: 2,
+                items: [
+                    ["gtceu:gold_dust", 8, 10000], ["gtceu:platinum_group_sludge_dust", 8, 10000], ["gtceu:uranium_dust", 4, 10000],
+                    ["gtceu:iridium_dust", 2, 5000], ["gtceu:naquadah_dust", 4, 5000],
+                    // Neutronium stays the rarest output: a dust (4 small dusts) in one run of four.
+                    ["gtceu:small_neutronium_dust", 4, 2500],
+                ],
+                fluids: [],
+            },
         },
     },
 

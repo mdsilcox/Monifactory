@@ -58,11 +58,59 @@ const VoidMinerLogic = {
         const entry = data.getOreVeinWorldEntry(cx, cz);
         const vein = entry.getDefinition();
         if (vein == null) return null;
-        const key = J.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein);
+        return { def: VoidMinerLogic.defOf(vein), yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+    },
+
+    /** The entry of VoidMinerLogic.deposits for a GT vein definition, or null for a vein that isn't the miner's. */
+    defOf: vein => {
+        const key = VoidMinerJava.GTRegistries.BEDROCK_ORE_DEFINITIONS.getKey(vein);
         // A /reload refills GT's registry with new definitions, but chunks read before it keep the old objects, which
         // the registry no longer knows. Match those by their dimensions and ores instead.
         const def = key != null ? VoidMinerLogic.deposits[String(key)] : VoidMinerLogic.bySignature[VoidMinerLogic.signature(vein)];
-        return { def: def || null, yield: entry.getOreYield(), chunkX: cx, chunkZ: cz };
+        return def || null;
+    },
+
+    /**
+     * The nearest deposit of another kind than the one here (VoidMinerRegions.nearestOther), cached per controller
+     * for NEXT_TTL ticks: the screen asks every time it refreshes. Reading a grid center makes GT pick its deposit,
+     * as the prospector would; at most NEXT_RINGS rings of regions around the miner, and nearly always just one.
+     */
+    next: (level, pos, here) => {
+        const key = `${level.getDimension()}|${pos.getX()}|${pos.getZ()}`;
+        const now = level.getServer().getTickCount();
+        const cached = VoidMinerLogic.nextCache[key];
+        if (cached && now - cached.time < VoidMinerLogic.NEXT_TTL) return cached.result;
+        const data = VoidMinerJava.SavedData.getOrCreate(level);
+        const result = VoidMinerRegions.nearestOther({
+            x: pos.getX(),
+            z: pos.getZ(),
+            grid: VoidMinerJava.ConfigHolder.INSTANCE.worldgen.oreVeins.bedrockOreDistance,
+            size: VoidMiner.DEPOSIT_SIZE,
+            maxRings: VoidMinerLogic.NEXT_RINGS,
+            here: here == null || here.def == null ? null : here.def.id,
+            lookup: (cx, cz) => {
+                const vein = data.getOreVeinWorldEntry(cx | 0, cz | 0).getDefinition();
+                const def = vein == null ? null : VoidMinerLogic.defOf(vein);
+                return def == null ? null : def.id;
+            },
+        });
+        VoidMinerLogic.nextCache[key] = { time: now, result: result };
+        return result;
+    },
+    nextCache: {},
+    NEXT_TTL: 100,
+    NEXT_RINGS: 3,
+
+    /** Adds the next deposit's lines to the controller's screen: its name, how far and which way, and its Mk. */
+    addNext: (lines, next, titleKey) => {
+        if (next.found == null) {
+            lines.add(Text.translatable("forkres.void_miner.display.next_none", [`${Math.floor(next.within)}`]).gray());
+            return;
+        }
+        const def = VoidMinerLogic.deposits[`kubejs:${next.found.id}`];
+        lines.add(Text.translatable(titleKey, [Text.translatable(`forkres.void_miner.deposit.${next.found.id}`).gold()]));
+        lines.add(Text.translatable("forkres.void_miner.display.next_where", [`${next.found.blocks}`, next.found.dir,
+            VoidMiner.MK[def.mk].roman]).gray());
     },
 
     /** VoidMinerLogic.deposits by signature(), for veins the registry no longer knows. */
@@ -190,8 +238,7 @@ const voidMinerDisplay = (machine, lines) => {
     const pos = machine.getPos();
     if (here == null || here.def == null) {
         lines.add(Text.translatable("forkres.void_miner.display.no_deposit", [`${pos.getX() >> 4}`, `${pos.getZ() >> 4}`]).red());
-        lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint").gray());
-        lines.add(Text.translatable("forkres.void_miner.display.no_deposit_hint_mode").gray());
+        L.addNext(lines, L.next(level, pos, here), "forkres.void_miner.display.nearest");
         return;
     }
     // Short lines: the controller's display panel clips a line's last characters where it wraps.
@@ -206,17 +253,97 @@ const voidMinerDisplay = (machine, lines) => {
             .color(o.color));
     });
     lines.add(Text.translatable("forkres.void_miner.display.yield", [`${here.yield}`]));
-    lines.add(Text.translatable("forkres.void_miner.display.region").gray());
-    lines.add(Text.translatable("forkres.void_miner.display.region_next").gray());
     if (dep.mk > mk) {
         lines.add(Text.translatable("forkres.void_miner.display.needs_mk", [VoidMiner.MK[dep.mk].roman]).red());
     } else {
         lines.add(Text.translatable("forkres.void_miner.display.parallels", [`${VoidMiner.MK[mk].parallels}`,
             VoidMiner.MK[dep.mk].tier.toUpperCase()]).gray());
     }
+    L.addNext(lines, L.next(level, pos, here), "forkres.void_miner.display.next");
 };
 
 // Guarded like the modifier: a script error leaves the extra lines out instead of breaking the screen.
 global.voidMinerDisplay = (machine, lines) => {
     VoidMinerLogic.guard(() => voidMinerDisplay(machine, lines));
 };
+
+/**
+ * What the controller's own screen (the companion mod's VoidMinerPanelWidget) shows that only this script knows:
+ * the deposit, whether the hatches reach its tier, what the circuit's mode needs, the ore per run and the next
+ * deposit. Returned as JSON; the controller sends it to the screen once a second when it changes.
+ */
+/** The screen reading's deposit part: the power check, the parallels and the ore per run (as voidMinerModify has them). */
+const voidMinerScreenDeposit = (out, machine, here, boost, mk) => {
+    const J = VoidMinerJava;
+    const dep = here.def;
+    const tierName = VoidMiner.MK[dep.mk].tier;
+    const eut = GTValues.VA[VoidMinerLogic.TIER_INDEX[tierName]];
+    const energy = machine.getEnergyContainer();
+    out.powerOk = energy.getHighestInputVoltage() >= eut;
+    out.needsTier = tierName.toUpperCase();
+    out.parallels = Math.max(1, Math.min(VoidMiner.MK[mk].parallels,
+        Math.floor(energy.getInputVoltage() * energy.getInputAmperage() / eut)));
+    // voidMinerModify multiplies the fluids by the parallels, and GT checks the hatches against that.
+    out.mode.fluid *= out.parallels;
+    out.mode.coolant *= out.parallels;
+    const counts = VoidMinerLogic.split(Math.max(1, Math.round(VoidMiner.ORES_PER_RUN * boost * here.yield / 100)), dep.ores);
+    const sum = dep.ores.reduce((a, o) => a + o.weight, 0);
+    const rawPrefix = J.TagPrefix.get(String(J.ConfigHolder.INSTANCE.machines.bedrockOreDropTagPrefix));
+    dep.ores.forEach((o, i) => {
+        const stack = J.ChemicalHelper.get(rawPrefix, o.material, 1);
+        if (!stack.isEmpty()) {
+            out.ores.push({ item: String(stack.getId()), share: Math.round(100 * o.weight / sum), count: counts[i],
+                color: o.color });
+        }
+    });
+};
+
+const voidMinerScreen = machine => {
+    const J = VoidMinerJava;
+    const L = VoidMinerLogic;
+    const level = machine.getLevel();
+    const pos = machine.getPos();
+    const here = L.read(level, pos);
+    const dep = here == null ? null : here.def;
+    const mk = L.mkOf(machine);
+    const grid = J.ConfigHolder.INSTANCE.worldgen.oreVeins.bedrockOreDistance;
+    const half = Math.floor(VoidMiner.DEPOSIT_SIZE / 2);
+    const cx = pos.getX() >> 4;
+    const cz = pos.getZ() >> 4;
+    const circuit = machine.circuitInBuses();
+    const mode = VoidMiner.MODES[circuit];
+    const out = {
+        dep: dep == null ? "" : dep.id,
+        depMk: dep == null ? 0 : dep.mk,
+        // No vein reaches this chunk: it lies on the one chunk wide seam between two regions.
+        seam: dep == null && (Math.abs(cx - Math.round(cx / grid) * grid) > half || Math.abs(cz - Math.round(cz / grid) * grid) > half),
+        yield: dep == null ? 0 : here.yield,
+        powerOk: true,
+        needsTier: "",
+        mode: {
+            known: mode != null,
+            fluid: VoidMiner.DRILLING_FLUID,
+            coolant: mode == null ? 0 : mode.coolant,
+            head: mode != null && mode.drillHead,
+        },
+        cryoBoost: `${VoidMiner.MODES[2].boost}`,
+        headBoost: `${VoidMiner.MODES[3].boost}`,
+        parallels: 1,
+        ores: [],
+        next: null,
+        nearest: dep == null,
+        within: 0,
+    };
+    if (dep != null) voidMinerScreenDeposit(out, machine, here, mode == null ? 1 : mode.boost, mk);
+    const next = L.next(level, pos, here);
+    out.within = Math.floor(next.within);
+    if (next.found != null) {
+        out.next = { dep: next.found.id, blocks: next.found.blocks, dir: next.found.dir,
+            mk: L.deposits[`kubejs:${next.found.id}`].mk };
+    }
+    return JSON.stringify(out);
+};
+
+// The controller class asks for the reading through this; set again on every load, so /reload retunes it.
+Java.loadClass("dev.monifork.forkres.machine.voidminer.VoidMinerMachine")
+    .setScreenSource(machine => VoidMinerLogic.guard(() => voidMinerScreen(machine)) || "");

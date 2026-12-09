@@ -11,6 +11,10 @@ const VoidMinerStartup = {
     Renders: Java.loadClass("dev.monifork.forkres.client.render.voidminer.VoidMinerRenders"),
     ModifierFunction: Java.loadClass("com.gregtechceu.gtceu.api.recipe.modifier.ModifierFunction"),
     Localization: Java.loadClass("com.lowdragmc.lowdraglib.utils.LocalizationUtils"),
+    // The controller class gives the void miner its own screen (drill, rift, ore per run, boosters, next deposit).
+    Machine: Java.loadClass("dev.monifork.forkres.machine.voidminer.VoidMinerMachine"),
+    /** GT voltage index of each Mk's tier, for the screen's badge color. */
+    TIER_INDEX: { hv: 3, ev: 4, luv: 6, zpm: 7 },
 
     /** Per Mk: casing, glass and frame material. Rates, parallels and hatch limits are in constants.js. */
     /**
@@ -88,12 +92,12 @@ GTCEuStartupEvents.registry("gtceu:machine", event => {
         // Most of the casing count must be casing, so hatches can't replace the floor.
         const minCasings = Math.floor(VoidMinerShape.count(mk, "C") * 0.6);
         event.create(`void_miner_mk${mk}`, "multiblock")
+            .machine(holder => new S.Machine(holder, mk, S.TIER_INDEX[rates.tier]))
             .langValue(`Void Miner Mk ${rates.roman}`)
+            // A few short lines, the essentials only (owner feedback): the quest chapter and EMI hold the rest.
             .tooltips(
                 Text.translatable("forkres.void_miner.tooltip.what"),
                 Text.translatable("forkres.void_miner.tooltip.where"),
-                Text.translatable("forkres.void_miner.tooltip.region", [`${VoidMiner.DEPOSIT_SIZE}`,
-                    `${(VoidMiner.DEPOSIT_SIZE + 1) * 16}`]),
                 Text.translatable(`forkres.void_miner.tooltip.mk${mk}`, [`${rates.parallels}`, `${rates.energyHatches}`]),
                 Text.translatable("forkres.void_miner.tooltip.boost", [2, 3, 4].map(n => `${VoidMiner.MODES[n].boost}`)))
             .rotationState(RotationState.NON_Y_AXIS)

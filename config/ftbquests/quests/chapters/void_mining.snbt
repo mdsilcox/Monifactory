@@ -76,7 +76,7 @@
 			description: [
 				"Deposits are big: each fills the &615 by 15 chunks&r around its center, with a one chunk seam of nothing between neighbors."
 				""
-				"So your whole base region shares &oone&r deposit. For other ores, prospect further out: the next deposit sits about &f256 blocks&r away in each direction."
+				"So your whole base region shares &oone&r deposit. Neighboring regions are centered &f16 chunks&r apart and each rolls its own deposit, sometimes the same kind. A formed void miner names the nearest deposit of another kind, how far it is and which way."
 				""
 				"The prospector shows a &6yield&r per chunk. The center chunk and the four touching it read &a100&r, everywhere else &e75&r: a void miner there makes 100% or 75% of its full output. Worth a short walk to the center."
 				""
