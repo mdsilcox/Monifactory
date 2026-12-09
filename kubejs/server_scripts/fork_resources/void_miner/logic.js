@@ -266,3 +266,84 @@ const voidMinerDisplay = (machine, lines) => {
 global.voidMinerDisplay = (machine, lines) => {
     VoidMinerLogic.guard(() => voidMinerDisplay(machine, lines));
 };
+
+/**
+ * What the controller's own screen (the companion mod's VoidMinerPanelWidget) shows that only this script knows:
+ * the deposit, whether the hatches reach its tier, what the circuit's mode needs, the ore per run and the next
+ * deposit. Returned as JSON; the controller sends it to the screen once a second when it changes.
+ */
+/** The screen reading's deposit part: the power check, the parallels and the ore per run (as voidMinerModify has them). */
+const voidMinerScreenDeposit = (out, machine, here, boost, mk) => {
+    const J = VoidMinerJava;
+    const dep = here.def;
+    const tierName = VoidMiner.MK[dep.mk].tier;
+    const eut = GTValues.VA[VoidMinerLogic.TIER_INDEX[tierName]];
+    const energy = machine.getEnergyContainer();
+    out.powerOk = energy.getHighestInputVoltage() >= eut;
+    out.needsTier = tierName.toUpperCase();
+    out.parallels = Math.max(1, Math.min(VoidMiner.MK[mk].parallels,
+        Math.floor(energy.getInputVoltage() * energy.getInputAmperage() / eut)));
+    // voidMinerModify multiplies the fluids by the parallels, and GT checks the hatches against that.
+    out.mode.fluid *= out.parallels;
+    out.mode.coolant *= out.parallels;
+    const counts = VoidMinerLogic.split(Math.max(1, Math.round(VoidMiner.ORES_PER_RUN * boost * here.yield / 100)), dep.ores);
+    const sum = dep.ores.reduce((a, o) => a + o.weight, 0);
+    const rawPrefix = J.TagPrefix.get(String(J.ConfigHolder.INSTANCE.machines.bedrockOreDropTagPrefix));
+    dep.ores.forEach((o, i) => {
+        const stack = J.ChemicalHelper.get(rawPrefix, o.material, 1);
+        if (!stack.isEmpty()) {
+            out.ores.push({ item: String(stack.getId()), share: Math.round(100 * o.weight / sum), count: counts[i],
+                color: o.color });
+        }
+    });
+};
+
+const voidMinerScreen = machine => {
+    const J = VoidMinerJava;
+    const L = VoidMinerLogic;
+    const level = machine.getLevel();
+    const pos = machine.getPos();
+    const here = L.read(level, pos);
+    const dep = here == null ? null : here.def;
+    const mk = L.mkOf(machine);
+    const grid = J.ConfigHolder.INSTANCE.worldgen.oreVeins.bedrockOreDistance;
+    const half = Math.floor(VoidMiner.DEPOSIT_SIZE / 2);
+    const cx = pos.getX() >> 4;
+    const cz = pos.getZ() >> 4;
+    const circuit = machine.circuitInBuses();
+    const mode = VoidMiner.MODES[circuit];
+    const out = {
+        dep: dep == null ? "" : dep.id,
+        depMk: dep == null ? 0 : dep.mk,
+        // No vein reaches this chunk: it lies on the one chunk wide seam between two regions.
+        seam: dep == null && (Math.abs(cx - Math.round(cx / grid) * grid) > half || Math.abs(cz - Math.round(cz / grid) * grid) > half),
+        yield: dep == null ? 0 : here.yield,
+        powerOk: true,
+        needsTier: "",
+        mode: {
+            known: mode != null,
+            fluid: VoidMiner.DRILLING_FLUID,
+            coolant: mode == null ? 0 : mode.coolant,
+            head: mode != null && mode.drillHead,
+        },
+        cryoBoost: `${VoidMiner.MODES[2].boost}`,
+        headBoost: `${VoidMiner.MODES[3].boost}`,
+        parallels: 1,
+        ores: [],
+        next: null,
+        nearest: dep == null,
+        within: 0,
+    };
+    if (dep != null) voidMinerScreenDeposit(out, machine, here, mode == null ? 1 : mode.boost, mk);
+    const next = L.next(level, pos, here);
+    out.within = Math.floor(next.within);
+    if (next.found != null) {
+        out.next = { dep: next.found.id, blocks: next.found.blocks, dir: next.found.dir,
+            mk: L.deposits[`kubejs:${next.found.id}`].mk };
+    }
+    return JSON.stringify(out);
+};
+
+// The controller class asks for the reading through this; set again on every load, so /reload retunes it.
+Java.loadClass("dev.monifork.forkres.machine.voidminer.VoidMinerMachine")
+    .setScreenSource(machine => VoidMinerLogic.guard(() => voidMinerScreen(machine)) || "");
