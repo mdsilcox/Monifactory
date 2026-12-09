@@ -69,7 +69,7 @@ function bruteNearest(lookup, x, z, here) {
             if (id == null || id === here) continue;
             const px = Math.max(cx * 16, Math.min(cx * 16 + 15, x));
             const pz = Math.max(cz * 16, Math.min(cz * 16 + 15, z));
-            best = Math.min(best, Math.hypot(px - x, pz - z));
+            best = Math.min(best, Math.sqrt((px - x) * (px - x) + (pz - z) * (pz - z)));
         }
     }
     return best;
